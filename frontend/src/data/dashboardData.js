@@ -21,32 +21,6 @@ export const dashboardSnapshot = {
       [null, null, null, null, null, null, null, piece('♔', 'light')],
     ],
   },
-  events: [
-    {
-      month: 'JAN',
-      day: '11',
-      type: 'SUPERTOURNAMENT',
-      name: 'Tata Steel Chess',
-      location: 'Wijk aan Zee, Netherlands',
-      color: 'gold',
-    },
-    {
-      month: 'FEB',
-      day: '06',
-      type: 'TEAM CHAMPIONSHIP',
-      name: 'FIDE World Team',
-      location: 'London, England',
-      color: 'blue',
-    },
-    {
-      month: 'MAR',
-      day: '18',
-      type: 'GRAND PRIX',
-      name: 'Women’s Grand Prix',
-      location: 'Tbilisi, Georgia',
-      color: 'rose',
-    },
-  ],
   players: [
     { rank: 1, name: 'Magnus Carlsen', title: 'Grandmaster', country: 'NOR', rating: '2831', trend: '+2', initials: 'MC', color: 'gold' },
     { rank: 2, name: 'Fabiano Caruana', title: 'Grandmaster', country: 'USA', rating: '2804', trend: '+1', initials: 'FC', color: 'blue' },

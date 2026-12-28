@@ -24,7 +24,9 @@ import {
 } from 'lucide-react'
 import { dashboardSnapshot } from './data/dashboardData'
 import { useNewsFeed } from './hooks/useNewsFeed'
+import { useTournamentFeed } from './hooks/useTournaments'
 import NewsPage from './pages/NewsPage'
+import TournamentPage from './pages/TournamentPage'
 import './App.css'
 
 const navigation = [
@@ -313,35 +315,63 @@ function NewsSection({ onArticleClick }) {
   )
 }
 
-function EventsSection({ onEventClick }) {
+function EventsSection({ onEventClick, onCalendarClick }) {
+  const { data, loading, error, retry } = useTournamentFeed()
+  const events = data?.tournaments?.slice(0, 3) ?? []
+
   return (
     <section id="events" className="content-section anchor-section">
       <SectionHeading
         eyebrow="ON THE CALENDAR"
         title="The game goes on"
         action="Full calendar"
-        onAction={() => onEventClick('Tournament calendar')}
+        onAction={onCalendarClick}
       />
-      <div className="events-grid">
-        {dashboardSnapshot.events.map((event) => (
-          <button
-            className="event-card"
-            key={event.name}
-            type="button"
-            onClick={() => onEventClick(event.name)}
-          >
-            <div className={`event-date event-date-${event.color}`}>
-              <span>{event.month}</span><strong>{event.day}</strong>
-            </div>
-            <div className="event-info">
-              <span className="event-type">{event.type}</span>
-              <h3>{event.name}</h3>
-              <p><Globe2 size={13} /> {event.location}</p>
-            </div>
-            <ChevronRight className="event-arrow" size={17} />
-          </button>
-        ))}
-      </div>
+      {loading && <div className="news-preview-state" role="status">Loading tournament broadcasts...</div>}
+      {!loading && error && (
+        <div className="news-preview-state" role="alert">
+          <span>Tournament data is unavailable.</span>
+          <button type="button" onClick={retry}>Try again</button>
+        </div>
+      )}
+      {!loading && !error && events.length === 0 && (
+        <div className="news-preview-state">No recent tournament broadcasts are available.</div>
+      )}
+      {!loading && !error && events.length > 0 && (
+        <>
+          <div className="events-grid">
+            {events.map((event) => {
+              const start = event.startsAt ? new Date(event.startsAt) : null
+              const month = start
+                ? new Intl.DateTimeFormat(undefined, { month: 'short', timeZone: 'UTC' }).format(start)
+                : 'TBA'
+              const day = start
+                ? new Intl.DateTimeFormat(undefined, { day: '2-digit', timeZone: 'UTC' }).format(start)
+                : '--'
+
+              return (
+                <button
+                  className="event-card"
+                  key={event.id}
+                  type="button"
+                  onClick={() => onEventClick(event.id)}
+                >
+                  <div className="event-date">
+                    <span>{month}</span><strong>{day}</strong>
+                  </div>
+                  <div className="event-info">
+                    <span className="event-type">{event.speed || 'Chess event'} · {event.status}</span>
+                    <h3>{event.name}</h3>
+                    <p><Globe2 size={13} /> {event.location || 'Location unavailable'}</p>
+                  </div>
+                  <ChevronRight className="event-arrow" size={17} />
+                </button>
+              )
+            })}
+          </div>
+          <p className="news-preview-warning">Showing public Lichess broadcasts; this is not a complete global tournament calendar.</p>
+        </>
+      )}
     </section>
   )
 }
@@ -440,6 +470,8 @@ function App() {
   const [notice, setNotice] = useState('')
   const searchInputRef = useRef(null)
   const targetSectionId = location.state?.targetSectionId
+  const tournamentRoute = location.pathname.match(/^\/tournaments(?:\/([^/]+))?$/)
+  const tournamentId = tournamentRoute?.[1]
 
   useEffect(() => {
     if (location.pathname === '/' && targetSectionId) {
@@ -456,6 +488,10 @@ function App() {
       navigate('/news')
       return
     }
+    if (label === 'Tournaments') {
+      navigate('/tournaments')
+      return
+    }
     navigate('/', { state: { targetSectionId: id } })
   }
 
@@ -468,7 +504,11 @@ function App() {
   return (
     <div id="top" className="app-shell">
       <Sidebar
-        activeItem={location.pathname === '/news' ? 'News' : activeItem}
+        activeItem={location.pathname === '/news'
+          ? 'News'
+          : tournamentRoute
+            ? 'Tournaments'
+            : activeItem}
         mobileOpen={mobileOpen}
         onNavigate={navigateTo}
         onClose={() => setMobileOpen(false)}
@@ -485,7 +525,13 @@ function App() {
           </button>
           <div className="topbar-breadcrumb">
             <span>THE DAILY</span><ChevronRight size={14} />
-            <strong>{location.pathname === '/news' ? 'NEWS DESK' : 'CHESS BRIEFING'}</strong>
+            <strong>
+              {location.pathname === '/news'
+                ? 'NEWS DESK'
+                : tournamentRoute
+                  ? 'TOURNAMENT DESK'
+                  : 'CHESS BRIEFING'}
+            </strong>
           </div>
           <div className="topbar-actions">
             <div
@@ -507,7 +553,8 @@ function App() {
                 onChange={(event) => setSearchQuery(event.target.value)}
                 onKeyDown={(event) => {
                   if (event.key === 'Enter' && searchQuery.trim()) {
-                    navigate(`/news?q=${encodeURIComponent(searchQuery.trim())}`)
+                    const target = tournamentRoute ? '/tournaments' : '/news'
+                    navigate(`${target}?q=${encodeURIComponent(searchQuery.trim())}`)
                     setSearchQuery('')
                     setSearchOpen(false)
                   }
@@ -533,13 +580,15 @@ function App() {
             </button>
             <span className="topbar-divider" />
             <span className="edition-label">
-              {location.pathname === '/news' ? 'LIVE FEEDS' : 'SAMPLE EDITION'}
+              {location.pathname === '/news' || tournamentRoute ? 'LIVE FEEDS' : 'SAMPLE EDITION'}
             </span>
           </div>
         </header>
 
         <div className="page-content" onClick={() => searchOpen && setSearchOpen(false)}>
-          {location.pathname === '/news' ? <NewsPage key={location.search} /> : (
+          {location.pathname === '/news' ? <NewsPage key={location.search} /> : tournamentRoute ? (
+            <TournamentPage key={`${location.pathname}${location.search}`} tournamentId={tournamentId} />
+          ) : (
             <>
           <div className="welcome-row">
             <div>
@@ -565,7 +614,10 @@ function App() {
           </div>
 
           <NewsSection onArticleClick={() => navigate('/news')} />
-          <EventsSection onEventClick={showContent} />
+          <EventsSection
+            onEventClick={(id) => navigate(`/tournaments/${encodeURIComponent(id)}`)}
+            onCalendarClick={() => navigate('/tournaments')}
+          />
 
           <div className="lower-grid">
             <RankingsSection onPlayerClick={showContent} />

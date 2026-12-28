@@ -18,7 +18,14 @@ the backend.
 
 The News section currently aggregates the FIDE, Chess.com, and Lichess feeds through
 `GET /api/news`. It displays short feed excerpts and links readers to the original
-articles. The homepage's other sections still use illustrative data in
+articles. The Tournaments section combines the public Lichess Broadcast API with a
+curated set of recent completed events and source links through `GET /api/tournaments`
+and `GET /api/tournaments/{id}`. It surfaces event metadata, published rounds,
+player pairings, provisional points from published game results, and PGN archive
+links where available. Historical references include FIDE Candidates and World
+Championship events, Tata Steel Chess, and the Tech Mahindra Global Chess League.
+This is not a complete global tournament calendar; provider availability is reported
+alongside the returned events. Other homepage sections still use illustrative data in
 `frontend/src/data/dashboardData.js`.
 
 ## Development
