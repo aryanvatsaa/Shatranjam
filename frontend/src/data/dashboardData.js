@@ -21,13 +21,6 @@ export const dashboardSnapshot = {
       [null, null, null, null, null, null, null, piece('♔', 'light')],
     ],
   },
-  players: [
-    { rank: 1, name: 'Magnus Carlsen', title: 'Grandmaster', country: 'NOR', rating: '2831', trend: '+2', initials: 'MC', color: 'gold' },
-    { rank: 2, name: 'Fabiano Caruana', title: 'Grandmaster', country: 'USA', rating: '2804', trend: '+1', initials: 'FC', color: 'blue' },
-    { rank: 3, name: 'Hikaru Nakamura', title: 'Grandmaster', country: 'USA', rating: '2802', trend: '—', initials: 'HN', color: 'rose' },
-    { rank: 4, name: 'Arjun Erigaisi', title: 'Grandmaster', country: 'IND', rating: '2778', trend: '+3', initials: 'AE', color: 'green' },
-    { rank: 5, name: 'Alireza Firouzja', title: 'Grandmaster', country: 'FRA', rating: '2777', trend: '−1', initials: 'AF', color: 'purple' },
-  ],
   lessons: [
     {
       type: 'OPENING IDEAS',

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import {
   ArrowRight,
@@ -24,10 +24,13 @@ import {
 } from 'lucide-react'
 import { dashboardSnapshot } from './data/dashboardData'
 import { useNewsFeed } from './hooks/useNewsFeed'
+import { useRankings } from './hooks/useRankings'
 import { useTournamentFeed } from './hooks/useTournaments'
 import NewsPage from './pages/NewsPage'
 import TournamentPage from './pages/TournamentPage'
 import './App.css'
+
+const RankingPage = lazy(() => import('./pages/RankingPage'))
 
 const navigation = [
   {
@@ -376,39 +379,57 @@ function EventsSection({ onEventClick, onCalendarClick }) {
   )
 }
 
-function RankingsSection({ onPlayerClick }) {
+function RankingsSection({ onViewRankings }) {
+  const { ranking, loading, error, retry } = useRankings('fide', 'classical', 10)
+
   return (
     <section id="rankings" className="content-section anchor-section">
       <SectionHeading
         eyebrow="THE CLASSICAL TOP 5"
         title="Players to know"
         action="View rankings"
-        onAction={() => onPlayerClick('World rankings')}
+        onAction={onViewRankings}
       />
       <div className="ranking-panel">
         <div className="ranking-table-head">
-          <span>RANK</span><span>PLAYER</span><span>FED</span><span>RATING</span><span>TREND</span>
+          <span>RANK</span><span>PLAYER</span><span>FED</span><span>RATING</span><span>EXP. RANK</span>
         </div>
-        {dashboardSnapshot.players.map((player) => (
-          <button
-            className="ranking-row"
-            key={player.name}
-            type="button"
-            onClick={() => onPlayerClick(player.name)}
-          >
-            <span className="ranking-number">{String(player.rank).padStart(2, '0')}</span>
-            <span className="ranking-player">
-              <span className={`ranking-avatar avatar-${player.color}`}>{player.initials}</span>
-              <span><strong>{player.name}</strong><small>{player.title}</small></span>
-            </span>
-            <span className="ranking-country">{player.country}</span>
-            <strong className="ranking-rating">{player.rating}</strong>
-            <span className={`ranking-trend ${player.trend.startsWith('+') ? 'trend-up' : ''}`}>
-              {player.trend}
-            </span>
-          </button>
-        ))}
-        <div className="ranking-source">Illustrative rankings · Connect a live rating feed for current standings</div>
+        {loading && <div className="ranking-source">Refreshing official FIDE rankings…</div>}
+        {error && (
+          <div className="ranking-source" role="alert">
+            Rankings could not be refreshed. <button type="button" onClick={retry}>Try again</button>
+          </div>
+        )}
+        {!loading && !error && (ranking?.players ?? []).slice(0, 5).map((player) => {
+          const row = (
+            <>
+              <span className="ranking-number">{String(player.rank).padStart(2, '0')}</span>
+              <span className="ranking-player">
+                <span className="ranking-avatar">{player.name.split(/\s+/).slice(0, 2).map((part) => part[0]).join('')}</span>
+                <span><strong>{player.name}</strong><small>{player.title || 'FIDE rated player'}</small></span>
+              </span>
+              <span className="ranking-country">{player.federation || '—'}</span>
+              <strong className="ranking-rating">{player.rating}</strong>
+              <span className={`ranking-trend ${player.trend > 0 ? 'trend-up' : ''}`}>
+                {player.trend === null ? '—' : `${player.trend > 0 ? '+' : ''}${player.trend}`}
+              </span>
+            </>
+          )
+          return player.profileUrl ? (
+            <a className="ranking-row" key={player.name} href={player.profileUrl} target="_blank" rel="noopener noreferrer">
+              {row}
+            </a>
+          ) : (
+            <div className="ranking-row" key={player.name}>{row}</div>
+          )
+        })}
+        <div className="ranking-source">
+          {ranking?.sourceUrl ? (
+            <a href={ranking.sourceUrl} target="_blank" rel="noopener noreferrer">
+              Official FIDE list · {ranking.rankingPeriod} · Expected rank movement
+            </a>
+          ) : 'Official FIDE rating list'}
+        </div>
       </div>
     </section>
   )
@@ -472,6 +493,7 @@ function App() {
   const targetSectionId = location.state?.targetSectionId
   const tournamentRoute = location.pathname.match(/^\/tournaments(?:\/([^/]+))?$/)
   const tournamentId = tournamentRoute?.[1]
+  const rankingRoute = location.pathname === '/rankings'
 
   useEffect(() => {
     if (location.pathname === '/' && targetSectionId) {
@@ -492,6 +514,10 @@ function App() {
       navigate('/tournaments')
       return
     }
+    if (label === 'Rankings' || label === 'Players') {
+      navigate('/rankings')
+      return
+    }
     navigate('/', { state: { targetSectionId: id } })
   }
 
@@ -508,7 +534,9 @@ function App() {
           ? 'News'
           : tournamentRoute
             ? 'Tournaments'
-            : activeItem}
+            : rankingRoute
+              ? 'Rankings'
+              : activeItem}
         mobileOpen={mobileOpen}
         onNavigate={navigateTo}
         onClose={() => setMobileOpen(false)}
@@ -530,6 +558,8 @@ function App() {
                 ? 'NEWS DESK'
                 : tournamentRoute
                   ? 'TOURNAMENT DESK'
+                  : rankingRoute
+                    ? 'RANKINGS DESK'
                   : 'CHESS BRIEFING'}
             </strong>
           </div>
@@ -580,13 +610,17 @@ function App() {
             </button>
             <span className="topbar-divider" />
             <span className="edition-label">
-              {location.pathname === '/news' || tournamentRoute ? 'LIVE FEEDS' : 'SAMPLE EDITION'}
+              {location.pathname === '/news' || tournamentRoute || rankingRoute ? 'LIVE FEEDS' : 'SAMPLE EDITION'}
             </span>
           </div>
         </header>
 
         <div className="page-content" onClick={() => searchOpen && setSearchOpen(false)}>
-          {location.pathname === '/news' ? <NewsPage key={location.search} /> : tournamentRoute ? (
+          {location.pathname === '/news' ? <NewsPage key={location.search} /> : rankingRoute ? (
+            <Suspense fallback={<div className="ranking-source" role="status">Loading rankings dashboard…</div>}>
+              <RankingPage key={location.search} />
+            </Suspense>
+          ) : tournamentRoute ? (
             <TournamentPage key={`${location.pathname}${location.search}`} tournamentId={tournamentId} />
           ) : (
             <>
@@ -620,7 +654,7 @@ function App() {
           />
 
           <div className="lower-grid">
-            <RankingsSection onPlayerClick={showContent} />
+            <RankingsSection onViewRankings={() => navigate('/rankings')} />
             <LearnSection onLessonClick={showContent} />
           </div>
 

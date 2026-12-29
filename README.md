@@ -28,6 +28,18 @@ This is not a complete global tournament calendar; provider availability is repo
 alongside the returned events. Other homepage sections still use illustrative data in
 `frontend/src/data/dashboardData.js`.
 
+The Rankings section uses official FIDE monthly top lists for classical, rapid, and
+blitz, plus public Lichess and Chess.com leaderboards where supported through
+`GET /api/rankings?source={fide|lichess|chesscom}&format={format}&limit={10|50|100}`.
+Chess.com currently returns up to 50 leaderboard entries; FIDE and Lichess support
+the Top 100 view. Player ratings, rank, federation, title, source link, and provider
+trend are included only where the provider publishes them. Lichess rating histories
+can be compared for up to three players with
+`GET /api/rankings/history?source=lichess&format={classical|rapid|blitz|bullet}&players={username}`
+(repeat `players` for comparisons). The application does not persist snapshots, so it
+cannot reconstruct historical overall rank positions. Provider history and FIDE's
+expected-rank estimate are labeled separately from historical ranking snapshots.
+
 ## Development
 
 Start the frontend:

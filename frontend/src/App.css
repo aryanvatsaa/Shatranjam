@@ -1252,7 +1252,9 @@ input:focus-visible {
   border-bottom: 1px solid #25292a;
   background: transparent;
   cursor: pointer;
+  color: inherit;
   text-align: left;
+  text-decoration: none;
   transition: background 120ms ease;
 }
 
