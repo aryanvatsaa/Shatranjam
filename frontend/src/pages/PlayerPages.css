@@ -1,0 +1,478 @@
+.player-page {
+  padding: 18px 0 34px;
+}
+
+.player-page-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: #bdc4af;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+}
+
+.player-page-eyebrow > span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 9px #d8fa7680;
+}
+
+.player-format-select {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: #858b83;
+  font-size: 9px;
+}
+
+.player-format-select select {
+  min-width: 140px;
+  min-height: 35px;
+  padding: 0 28px 0 10px;
+  border: 1px solid #363b3b;
+  border-radius: 6px;
+  background: #1b1e20;
+  color: #e2e4dc;
+  font-size: 11px;
+}
+
+.player-provider-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #c6d39e;
+  font-size: 9px;
+  text-decoration: none;
+}
+
+.player-provider-link:hover {
+  color: var(--accent);
+}
+
+.player-profile-card {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #292d2f;
+  border-radius: 9px;
+  background: #151719;
+  padding: 15px;
+}
+
+.player-empty-note {
+  margin: 0;
+  padding: 18px 0;
+  color: #858b83;
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.player-page-error {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid #62423b;
+  border-radius: 7px;
+  background: #291d1b;
+  color: #dfb4a9;
+  font-size: 10px;
+}
+
+.player-page-error > div {
+  flex: 1;
+}
+
+.player-page-error h1,
+.player-page-error p {
+  margin: 0;
+}
+
+.player-page-error h1 {
+  color: #f0c2b5;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: 0;
+}
+
+.player-page-error p {
+  margin-top: 4px;
+  line-height: 1.5;
+}
+
+.player-page-error button {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 5px;
+  background: #43302b;
+  color: #f0c2b5;
+  cursor: pointer;
+  font-size: 9px;
+}
+
+.player-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 17px;
+  color: #aeb3a4;
+  font-size: 10px;
+  text-decoration: none;
+}
+
+.player-back-link:hover {
+  color: var(--accent);
+}
+
+.player-profile-hero {
+  display: flex;
+  align-items: center;
+  gap: 21px;
+  padding: 19px;
+  border: 1px solid #292d2f;
+  border-radius: 10px;
+  background:
+    radial-gradient(circle at 95% 0, #26301d 0, transparent 37%),
+    #151719;
+}
+
+.player-avatar {
+  width: 104px;
+  height: 104px;
+  flex: 0 0 104px;
+  border: 1px solid #41483c;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.player-avatar-placeholder {
+  display: grid;
+  place-items: center;
+  background: #22271d;
+  color: var(--accent);
+}
+
+.player-profile-identity {
+  min-width: 0;
+}
+
+.player-profile-identity h1 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0 4px;
+  color: #f1f0ea;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(28px, 3.5vw, 40px);
+  font-weight: 400;
+  letter-spacing: -1px;
+  line-height: 1.1;
+}
+
+.player-title-badge {
+  padding: 5px 8px;
+  border: 1px solid #4a5439;
+  border-radius: 5px;
+  background: #24291f;
+  color: var(--accent);
+  font-family: Inter, "Segoe UI", Arial, sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.player-profile-username {
+  margin: 0 0 8px;
+  color: #90978c;
+  font-size: 10px;
+}
+
+.player-profile-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px 15px;
+  margin: 9px 0;
+  color: #aeb2aa;
+  font-size: 10px;
+}
+
+.player-provider-link {
+  margin-top: 3px;
+}
+
+.player-profile-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px;
+  margin-top: 14px;
+}
+
+.player-profile-wide {
+  grid-column: 1 / -1;
+}
+
+.player-section-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.player-section-heading p {
+  margin: 0 0 5px;
+  color: #939b81;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.player-section-heading h2 {
+  margin: 0;
+  color: #e2e4dc;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 18px;
+  font-weight: 400;
+}
+
+.player-biography {
+  margin: 0;
+  color: #b6bbb2;
+  font-size: 11px;
+  line-height: 1.65;
+}
+
+.player-facts,
+.player-stats-list {
+  display: grid;
+  gap: 0;
+  margin: 12px 0 0;
+}
+
+.player-facts > div,
+.player-stats-list > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid #272b2c;
+  font-size: 9px;
+}
+
+.player-facts dt,
+.player-stats-list dt {
+  color: #858b83;
+}
+
+.player-facts dd,
+.player-stats-list dd {
+  margin: 0;
+  color: #d7dad1;
+  text-align: right;
+}
+
+.player-rating-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
+  gap: 8px;
+}
+
+.player-rating-card {
+  display: flex;
+  min-height: 72px;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px;
+  border: 1px solid #2c3130;
+  border-radius: 7px;
+  background: #191c1e;
+}
+
+.player-rating-card > span {
+  color: #8d9388;
+  font-size: 8px;
+  text-transform: uppercase;
+}
+
+.player-rating-card strong {
+  color: #e4e6df;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.player-rating-card small {
+  color: #b8c793;
+  font-size: 8px;
+}
+
+.player-rank-badge {
+  padding: 5px 8px;
+  border: 1px solid #353d2a;
+  border-radius: 5px;
+  color: var(--accent);
+  font-size: 9px;
+}
+
+.player-history-chart {
+  min-width: 0;
+}
+
+.player-history .player-format-select {
+  width: fit-content;
+  margin: 0 0 10px auto;
+}
+
+.player-honor {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #cbd9a7;
+  font-size: 10px;
+}
+
+.player-tournament-list,
+.player-game-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.player-tournament-list li,
+.player-game-list li {
+  display: flex;
+  min-height: 50px;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid #272b2c;
+}
+
+.player-tournament-list li:first-child,
+.player-game-list li:first-child {
+  border-top: 0;
+}
+
+.player-tournament-list li > div,
+.player-game-list li > div {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.player-tournament-list strong,
+.player-game-list strong {
+  overflow: hidden;
+  color: #dfe1da;
+  font-size: 10px;
+  font-weight: 550;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.player-tournament-list span,
+.player-game-list span {
+  color: #858b83;
+  font-size: 8px;
+}
+
+.player-tournament-list a,
+.player-game-list a {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 5px;
+  color: #c6d39e;
+}
+
+.player-tournament-list a:hover,
+.player-game-list a:hover {
+  background: #24291f;
+  color: var(--accent);
+}
+
+.player-game-ratings {
+  flex: 0 0 auto;
+  color: #dfe1da !important;
+  font-size: 9px !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.player-game-ratings small {
+  color: #858b83;
+  font-size: 8px;
+}
+
+.player-profile-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 14px;
+  margin-top: 12px;
+  color: #737a73;
+  font-size: 8px;
+}
+
+.player-profile-loading {
+  display: grid;
+  min-height: 320px;
+  align-content: center;
+  gap: 9px;
+}
+
+.player-profile-loading span {
+  height: 56px;
+  border-radius: 7px;
+  background: linear-gradient(90deg, #171a1c, #202422, #171a1c);
+  background-size: 200% 100%;
+  animation: player-shimmer 1.3s ease-in-out infinite;
+}
+
+@keyframes player-shimmer {
+  to { background-position: -200% 0; }
+}
+
+@media (max-width: 650px) {
+  .player-profile-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .player-profile-wide {
+    grid-column: auto;
+  }
+
+  .player-profile-hero {
+    align-items: flex-start;
+    gap: 14px;
+    padding: 14px;
+  }
+
+  .player-avatar {
+    width: 74px;
+    height: 74px;
+    flex-basis: 74px;
+  }
+
+  .player-profile-meta {
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .player-profile-footer {
+    flex-direction: column;
+  }
+}

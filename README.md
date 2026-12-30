@@ -40,6 +40,17 @@ can be compared for up to three players with
 cannot reconstruct historical overall rank positions. Provider history and FIDE's
 expected-rank estimate are labeled separately from historical ranking snapshots.
 
+The Rankings page is the single leaderboard and player-discovery view; ranking names
+link to provider-specific profiles at `/players/{source}/{providerId}`. The Players
+navigation item currently returns to Rankings, leaving that slot available for a
+future feature. Profiles use public FIDE, Lichess, and Chess.com sources: Chess.com
+provides profile details, ratings, tournament records, and recent games; Lichess
+provides public profile data, rating history, and recent games; FIDE profiles show
+current top-100 rankings for classical, rapid, and blitz. Provider IDs remain separate
+unless a verified identifier is available, and unavailable fields are shown as
+missing rather than inferred. Profile source links and retrieval times are included.
+The backend fetches this data on demand and does not persist it.
+
 ## Development
 
 Start the frontend:

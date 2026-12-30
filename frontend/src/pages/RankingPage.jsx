@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { AlertTriangle, ExternalLink, RefreshCw, Trophy } from 'lucide-react'
 import {
   CartesianGrid,
@@ -10,33 +11,9 @@ import {
   YAxis,
 } from 'recharts'
 import { useRankingHistory, useRankings } from '../hooks/useRankings'
+import { defaultRankingFormat, rankingFormatsBySource, rankingSources } from '../data/rankingOptions'
+import { playerProfilePath } from '../data/playerRoutes'
 import './RankingPage.css'
-
-const sources = [
-  { id: 'fide', label: 'FIDE' },
-  { id: 'lichess', label: 'Lichess' },
-  { id: 'chesscom', label: 'Chess.com' },
-]
-
-const formatsBySource = {
-  fide: [
-    { id: 'classical', label: 'Classical' },
-    { id: 'rapid', label: 'Rapid' },
-    { id: 'blitz', label: 'Blitz' },
-  ],
-  lichess: [
-    { id: 'classical', label: 'Classical' },
-    { id: 'rapid', label: 'Rapid' },
-    { id: 'blitz', label: 'Blitz' },
-    { id: 'bullet', label: 'Bullet' },
-  ],
-  chesscom: [
-    { id: 'rapid', label: 'Rapid' },
-    { id: 'blitz', label: 'Blitz' },
-    { id: 'bullet', label: 'Bullet' },
-    { id: 'daily', label: 'Daily' },
-  ],
-}
 
 const chartColors = ['#d7ee86', '#81c9c1', '#e3a58c']
 
@@ -147,12 +124,12 @@ export default function RankingPage() {
   const { ranking, loading, error, retry } = useRankings(source, format, limit)
   const { history, loading: historyLoading, error: historyError, retry: retryHistory } =
     useRankingHistory(source, format, selectedPlayers)
-  const formats = formatsBySource[source]
+  const formats = rankingFormatsBySource[source]
   const supportsHistory = source === 'lichess'
 
   function chooseSource(nextSource) {
     setSource(nextSource)
-    setFormat(nextSource === 'chesscom' ? 'rapid' : 'classical')
+    setFormat(defaultRankingFormat(nextSource))
     setLimit((current) => (nextSource === 'chesscom' && current > 50 ? 50 : current))
     setSelectedPlayers([])
   }
@@ -184,7 +161,7 @@ export default function RankingPage() {
       </div>
 
       <div className="ranking-source-tabs" role="tablist" aria-label="Ranking provider">
-        {sources.map((item) => (
+        {rankingSources.map((item) => (
           <button
             key={item.id}
             type="button"
@@ -283,7 +260,11 @@ export default function RankingPage() {
                       </td>
                     )}
                     <td>
-                      {player.profileUrl ? (
+                      {playerProfilePath(source, player.profileUrl) ? (
+                        <Link className="ranking-player-link" to={playerProfilePath(source, player.profileUrl)}>
+                          {player.name}
+                        </Link>
+                      ) : player.profileUrl ? (
                         <a className="ranking-player-link" href={player.profileUrl} target="_blank" rel="noopener noreferrer">
                           {player.name}<ExternalLink size={12} />
                         </a>

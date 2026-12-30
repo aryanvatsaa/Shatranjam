@@ -31,6 +31,7 @@ import TournamentPage from './pages/TournamentPage'
 import './App.css'
 
 const RankingPage = lazy(() => import('./pages/RankingPage'))
+const PlayerProfilePage = lazy(() => import('./pages/PlayerProfilePage'))
 
 const navigation = [
   {
@@ -493,7 +494,17 @@ function App() {
   const targetSectionId = location.state?.targetSectionId
   const tournamentRoute = location.pathname.match(/^\/tournaments(?:\/([^/]+))?$/)
   const tournamentId = tournamentRoute?.[1]
-  const rankingRoute = location.pathname === '/rankings'
+  const legacyPlayersRoute = location.pathname === '/players'
+  const rankingRoute = location.pathname === '/rankings' || legacyPlayersRoute
+  const playerProfileRoute = location.pathname.match(/^\/players\/([^/]+)\/([^/]+)$/)
+  const playerSource = playerProfileRoute ? decodeURIComponent(playerProfileRoute[1]) : null
+  const playerId = playerProfileRoute ? decodeURIComponent(playerProfileRoute[2]) : null
+
+  useEffect(() => {
+    if (legacyPlayersRoute) {
+      navigate('/rankings', { replace: true })
+    }
+  }, [legacyPlayersRoute, navigate])
 
   useEffect(() => {
     if (location.pathname === '/' && targetSectionId) {
@@ -534,7 +545,7 @@ function App() {
           ? 'News'
           : tournamentRoute
             ? 'Tournaments'
-            : rankingRoute
+            : rankingRoute || playerProfileRoute
               ? 'Rankings'
               : activeItem}
         mobileOpen={mobileOpen}
@@ -558,7 +569,7 @@ function App() {
                 ? 'NEWS DESK'
                 : tournamentRoute
                   ? 'TOURNAMENT DESK'
-                  : rankingRoute
+                  : rankingRoute || playerProfileRoute
                     ? 'RANKINGS DESK'
                   : 'CHESS BRIEFING'}
             </strong>
@@ -610,13 +621,17 @@ function App() {
             </button>
             <span className="topbar-divider" />
             <span className="edition-label">
-              {location.pathname === '/news' || tournamentRoute || rankingRoute ? 'LIVE FEEDS' : 'SAMPLE EDITION'}
+              {location.pathname === '/news' || tournamentRoute || rankingRoute || playerProfileRoute ? 'LIVE FEEDS' : 'SAMPLE EDITION'}
             </span>
           </div>
         </header>
 
         <div className="page-content" onClick={() => searchOpen && setSearchOpen(false)}>
-          {location.pathname === '/news' ? <NewsPage key={location.search} /> : rankingRoute ? (
+          {location.pathname === '/news' ? <NewsPage key={location.search} /> : playerProfileRoute ? (
+            <Suspense fallback={<div className="ranking-source" role="status">Loading player profile…</div>}>
+              <PlayerProfilePage key={`${playerSource}:${playerId}`} source={playerSource} playerId={playerId} />
+            </Suspense>
+          ) : rankingRoute ? (
             <Suspense fallback={<div className="ranking-source" role="status">Loading rankings dashboard…</div>}>
               <RankingPage key={location.search} />
             </Suspense>

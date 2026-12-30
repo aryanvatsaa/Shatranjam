@@ -20,7 +20,7 @@ public class RankingConfiguration {
         requestFactory.setReadTimeout(Duration.ofSeconds(15));
         return RestClient.builder()
                 .requestFactory(requestFactory)
-                .defaultHeader("User-Agent", "Shatranjam/1.0 (chess rankings dashboard)")
+                .defaultHeader("User-Agent", "Shatranjam/1.0 (chess rankings and player profiles)")
                 .build();
     }
 }

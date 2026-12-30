@@ -9,6 +9,13 @@ source links, and game archives when available. Live coverage comes from Lichess
 recent completed events link to their published results and organizer sources. Other
 homepage sections use illustrative data from `src/data/dashboardData.js`.
 
+The `/rankings` page is the single player-list view; ranking entries open
+provider-specific profile routes at `/players/{source}/{providerId}`. The Players
+navigation item currently returns to Rankings and is reserved for a future feature.
+Profiles use public FIDE, Lichess, and Chess.com endpoints for the fields each source
+publishes, with source attribution, retrieval time, and explicit missing-data states.
+Provider accounts are not merged based on matching names.
+
 ## Development
 
 ```powershell
