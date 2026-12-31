@@ -9,6 +9,11 @@ source links, and game archives when available. Live coverage comes from Lichess
 recent completed events link to their published results and organizer sources. Other
 homepage sections use illustrative data from `src/data/dashboardData.js`.
 
+The dedicated `/learn` section provides fundamentals, a searchable opening library
+with ECO codes and variations, tactics and strategy topics, and guided board lessons.
+Its curated lesson data lives in `src/data/learnData.js`; interactive moves are
+validated locally with `chess.js`.
+
 The `/rankings` page is the single player-list view; ranking entries open
 provider-specific profile routes at `/players/{source}/{providerId}`. The Players
 navigation item currently returns to Rankings and is reserved for a future feature.

@@ -32,6 +32,7 @@ import './App.css'
 
 const RankingPage = lazy(() => import('./pages/RankingPage'))
 const PlayerProfilePage = lazy(() => import('./pages/PlayerProfilePage'))
+const LearnPage = lazy(() => import('./pages/LearnPage'))
 
 const navigation = [
   {
@@ -497,6 +498,7 @@ function App() {
   const legacyPlayersRoute = location.pathname === '/players'
   const rankingRoute = location.pathname === '/rankings' || legacyPlayersRoute
   const playerProfileRoute = location.pathname.match(/^\/players\/([^/]+)\/([^/]+)$/)
+  const learnRoute = location.pathname === '/learn' || location.pathname.startsWith('/learn/')
   const playerSource = playerProfileRoute ? decodeURIComponent(playerProfileRoute[1]) : null
   const playerId = playerProfileRoute ? decodeURIComponent(playerProfileRoute[2]) : null
 
@@ -529,6 +531,10 @@ function App() {
       navigate('/rankings')
       return
     }
+    if (label === 'Learn') {
+      navigate('/learn')
+      return
+    }
     navigate('/', { state: { targetSectionId: id } })
   }
 
@@ -547,6 +553,8 @@ function App() {
             ? 'Tournaments'
             : rankingRoute || playerProfileRoute
               ? 'Rankings'
+              : learnRoute
+                ? 'Learn'
               : activeItem}
         mobileOpen={mobileOpen}
         onNavigate={navigateTo}
@@ -571,6 +579,8 @@ function App() {
                   ? 'TOURNAMENT DESK'
                   : rankingRoute || playerProfileRoute
                     ? 'RANKINGS DESK'
+                    : learnRoute
+                      ? 'LEARNING ROOM'
                   : 'CHESS BRIEFING'}
             </strong>
           </div>
@@ -621,13 +631,17 @@ function App() {
             </button>
             <span className="topbar-divider" />
             <span className="edition-label">
-              {location.pathname === '/news' || tournamentRoute || rankingRoute || playerProfileRoute ? 'LIVE FEEDS' : 'SAMPLE EDITION'}
+              {learnRoute ? 'LEARNING LIBRARY' : location.pathname === '/news' || tournamentRoute || rankingRoute || playerProfileRoute ? 'LIVE FEEDS' : 'SAMPLE EDITION'}
             </span>
           </div>
         </header>
 
         <div className="page-content" onClick={() => searchOpen && setSearchOpen(false)}>
-          {location.pathname === '/news' ? <NewsPage key={location.search} /> : playerProfileRoute ? (
+          {learnRoute ? (
+            <Suspense fallback={<div className="ranking-source" role="status">Loading learning library…</div>}>
+              <LearnPage />
+            </Suspense>
+          ) : location.pathname === '/news' ? <NewsPage key={location.search} /> : playerProfileRoute ? (
             <Suspense fallback={<div className="ranking-source" role="status">Loading player profile…</div>}>
               <PlayerProfilePage key={`${playerSource}:${playerId}`} source={playerSource} playerId={playerId} />
             </Suspense>
@@ -670,7 +684,13 @@ function App() {
 
           <div className="lower-grid">
             <RankingsSection onViewRankings={() => navigate('/rankings')} />
-            <LearnSection onLessonClick={showContent} />
+            <LearnSection onLessonClick={(title) => navigate(
+              title === 'Learning library'
+                ? '/learn'
+                : /italian/i.test(title)
+                  ? '/learn/openings/italian-game'
+                  : '/learn/tactics',
+            )} />
           </div>
 
           <HistorySection onHistoryClick={showContent} />
