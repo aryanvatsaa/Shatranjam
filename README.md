@@ -28,6 +28,14 @@ This is not a complete global tournament calendar; provider availability is repo
 alongside the returned events. Other homepage sections still use illustrative data in
 `frontend/src/data/dashboardData.js`.
 
+The dedicated `/history` page presents a curated World Championship timeline,
+historical games with local move-by-move replay, and selected chess records. Its
+version-controlled data is in `frontend/src/data/historyData.js`; match, record, and
+game entries link to their references and PGN sources. Replay uses `chess.js` and
+`react-chessboard`; annotations are shown only when supplied with a game. The archive
+does not use a database or require a live content provider, and its match list is a
+sourced selection rather than a complete championship register.
+
 The Rankings section uses official FIDE monthly top lists for classical, rapid, and
 blitz, plus public Lichess and Chess.com leaderboards where supported through
 `GET /api/rankings?source={fide|lichess|chesscom}&format={format}&limit={10|50|100}`.

@@ -33,6 +33,7 @@ import './App.css'
 const RankingPage = lazy(() => import('./pages/RankingPage'))
 const PlayerProfilePage = lazy(() => import('./pages/PlayerProfilePage'))
 const LearnPage = lazy(() => import('./pages/LearnPage'))
+const HistoryPage = lazy(() => import('./pages/HistoryPage'))
 
 const navigation = [
   {
@@ -476,7 +477,7 @@ function HistorySection({ onHistoryClick }) {
         <p>{dashboardSnapshot.history.description}</p>
       </div>
       <div className="history-year" aria-hidden="true">{dashboardSnapshot.history.year}</div>
-      <button className="history-link" type="button" onClick={() => onHistoryClick('Chess history')}>
+      <button className="history-link" type="button" onClick={onHistoryClick}>
         Open the archive <ArrowUpRight size={16} />
       </button>
     </section>
@@ -499,6 +500,7 @@ function App() {
   const rankingRoute = location.pathname === '/rankings' || legacyPlayersRoute
   const playerProfileRoute = location.pathname.match(/^\/players\/([^/]+)\/([^/]+)$/)
   const learnRoute = location.pathname === '/learn' || location.pathname.startsWith('/learn/')
+  const historyRoute = location.pathname === '/history'
   const playerSource = playerProfileRoute ? decodeURIComponent(playerProfileRoute[1]) : null
   const playerId = playerProfileRoute ? decodeURIComponent(playerProfileRoute[2]) : null
 
@@ -535,6 +537,10 @@ function App() {
       navigate('/learn')
       return
     }
+    if (label === 'History') {
+      navigate('/history')
+      return
+    }
     navigate('/', { state: { targetSectionId: id } })
   }
 
@@ -555,6 +561,8 @@ function App() {
               ? 'Rankings'
               : learnRoute
                 ? 'Learn'
+                : historyRoute
+                  ? 'History'
               : activeItem}
         mobileOpen={mobileOpen}
         onNavigate={navigateTo}
@@ -581,6 +589,8 @@ function App() {
                     ? 'RANKINGS DESK'
                     : learnRoute
                       ? 'LEARNING ROOM'
+                      : historyRoute
+                        ? 'HISTORY ARCHIVE'
                   : 'CHESS BRIEFING'}
             </strong>
           </div>
@@ -631,13 +641,17 @@ function App() {
             </button>
             <span className="topbar-divider" />
             <span className="edition-label">
-              {learnRoute ? 'LEARNING LIBRARY' : location.pathname === '/news' || tournamentRoute || rankingRoute || playerProfileRoute ? 'LIVE FEEDS' : 'SAMPLE EDITION'}
+              {learnRoute ? 'LEARNING LIBRARY' : historyRoute ? 'HISTORICAL ARCHIVE' : location.pathname === '/news' || tournamentRoute || rankingRoute || playerProfileRoute ? 'LIVE FEEDS' : 'SAMPLE EDITION'}
             </span>
           </div>
         </header>
 
         <div className="page-content" onClick={() => searchOpen && setSearchOpen(false)}>
-          {learnRoute ? (
+          {historyRoute ? (
+            <Suspense fallback={<div className="ranking-source" role="status">Loading chess history…</div>}>
+              <HistoryPage />
+            </Suspense>
+          ) : learnRoute ? (
             <Suspense fallback={<div className="ranking-source" role="status">Loading learning library…</div>}>
               <LearnPage />
             </Suspense>
@@ -693,7 +707,7 @@ function App() {
             )} />
           </div>
 
-          <HistorySection onHistoryClick={showContent} />
+          <HistorySection onHistoryClick={() => navigate('/history')} />
 
           <footer className="page-footer">
             <span><span className="footer-knight">♞</span> SHATRANJAM</span>
