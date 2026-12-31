@@ -15,11 +15,11 @@ import {
   Menu,
   Newspaper,
   Play,
+  Puzzle,
   Radio,
   Search,
   Sparkles,
   Trophy,
-  UsersRound,
   X,
 } from 'lucide-react'
 import { dashboardSnapshot } from './data/dashboardData'
@@ -34,6 +34,7 @@ const RankingPage = lazy(() => import('./pages/RankingPage'))
 const PlayerProfilePage = lazy(() => import('./pages/PlayerProfilePage'))
 const LearnPage = lazy(() => import('./pages/LearnPage'))
 const HistoryPage = lazy(() => import('./pages/HistoryPage'))
+const PuzzlesPage = lazy(() => import('./pages/PuzzlesPage'))
 
 const navigation = [
   {
@@ -61,9 +62,9 @@ const navigation = [
     group: 'DISCOVER',
   },
   {
-    label: 'Players',
-    icon: UsersRound,
-    id: 'rankings',
+    label: 'Puzzles',
+    icon: Puzzle,
+    id: 'puzzles',
     group: 'DISCOVER',
   },
   {
@@ -499,6 +500,8 @@ function App() {
   const legacyPlayersRoute = location.pathname === '/players'
   const rankingRoute = location.pathname === '/rankings' || legacyPlayersRoute
   const playerProfileRoute = location.pathname.match(/^\/players\/([^/]+)\/([^/]+)$/)
+  const puzzlesRoute = location.pathname.match(/^\/puzzles(?:\/([^/]+))?$/)
+  const puzzleId = puzzlesRoute?.[1] ? decodeURIComponent(puzzlesRoute[1]) : null
   const learnRoute = location.pathname === '/learn' || location.pathname.startsWith('/learn/')
   const historyRoute = location.pathname === '/history'
   const playerSource = playerProfileRoute ? decodeURIComponent(playerProfileRoute[1]) : null
@@ -529,8 +532,12 @@ function App() {
       navigate('/tournaments')
       return
     }
-    if (label === 'Rankings' || label === 'Players') {
+    if (label === 'Rankings') {
       navigate('/rankings')
+      return
+    }
+    if (label === 'Puzzles') {
+      navigate('/puzzles')
       return
     }
     if (label === 'Learn') {
@@ -555,6 +562,8 @@ function App() {
       <Sidebar
         activeItem={location.pathname === '/news'
           ? 'News'
+          : puzzlesRoute
+            ? 'Puzzles'
           : tournamentRoute
             ? 'Tournaments'
             : rankingRoute || playerProfileRoute
@@ -583,6 +592,8 @@ function App() {
             <strong>
               {location.pathname === '/news'
                 ? 'NEWS DESK'
+                : puzzlesRoute
+                  ? 'PUZZLE ROOM'
                 : tournamentRoute
                   ? 'TOURNAMENT DESK'
                   : rankingRoute || playerProfileRoute
@@ -641,13 +652,17 @@ function App() {
             </button>
             <span className="topbar-divider" />
             <span className="edition-label">
-              {learnRoute ? 'LEARNING LIBRARY' : historyRoute ? 'HISTORICAL ARCHIVE' : location.pathname === '/news' || tournamentRoute || rankingRoute || playerProfileRoute ? 'LIVE FEEDS' : 'SAMPLE EDITION'}
+              {puzzlesRoute ? 'DAILY CHALLENGE' : learnRoute ? 'LEARNING LIBRARY' : historyRoute ? 'HISTORICAL ARCHIVE' : location.pathname === '/news' || tournamentRoute || rankingRoute || playerProfileRoute ? 'LIVE FEEDS' : 'SAMPLE EDITION'}
             </span>
           </div>
         </header>
 
         <div className="page-content" onClick={() => searchOpen && setSearchOpen(false)}>
-          {historyRoute ? (
+          {puzzlesRoute ? (
+            <Suspense fallback={<div className="ranking-source" role="status">Loading puzzle collection…</div>}>
+              <PuzzlesPage puzzleId={puzzleId} />
+            </Suspense>
+          ) : historyRoute ? (
             <Suspense fallback={<div className="ranking-source" role="status">Loading chess history…</div>}>
               <HistoryPage />
             </Suspense>
