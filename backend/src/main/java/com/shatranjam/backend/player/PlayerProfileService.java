@@ -41,24 +41,76 @@ public class PlayerProfileService {
     private final RestClient restClient;
     private final ObjectMapper objectMapper;
     private final RankingService rankingService;
+    private final VerifiedPlayerLinks verifiedPlayerLinks;
 
     public PlayerProfileService(
             @Qualifier("rankingRestClient") RestClient restClient,
             ObjectMapper objectMapper,
-            RankingService rankingService) {
+            RankingService rankingService,
+            VerifiedPlayerLinks verifiedPlayerLinks) {
         this.restClient = restClient;
         this.objectMapper = objectMapper;
         this.rankingService = rankingService;
+        this.verifiedPlayerLinks = verifiedPlayerLinks;
     }
 
     public PlayerProfile getProfile(String requestedSource, String requestedId) {
         String source = normalizeSource(requestedSource);
         return switch (source) {
-            case "fide" -> getFideProfile(validateFideId(requestedId));
+            case "fide" -> getFideProfileOrCombined(validateFideId(requestedId));
             case "lichess" -> getLichessProfile(validateUsername(requestedId, "Lichess"));
-            case "chesscom" -> getChessComProfile(validateUsername(requestedId, "Chess.com"));
+            case "chesscom" -> getChessComProfileOrCombined(validateUsername(requestedId, "Chess.com"));
             default -> throw new IllegalArgumentException("Supported player sources are fide, lichess, and chesscom.");
         };
+    }
+
+    private PlayerProfile getFideProfileOrCombined(String fideId) {
+        PlayerProfile fideProfile = getFideProfile(fideId);
+        return verifiedPlayerLinks.chessComUsername(fideId)
+                .map(username -> combineProfiles(
+                        fideProfile, getChessComProfile(username, false)))
+                .orElse(fideProfile);
+    }
+
+    private PlayerProfile getChessComProfileOrCombined(String username) {
+        return verifiedPlayerLinks.fideId(username)
+                .map(fideId -> combineProfiles(
+                        getFideProfile(fideId),
+                        getChessComProfile(
+                                verifiedPlayerLinks.chessComUsername(fideId).orElse(username), false)))
+                .orElseGet(() -> getChessComProfile(username, true));
+    }
+
+    private PlayerProfile combineProfiles(PlayerProfile fide, PlayerProfile chessCom) {
+        List<PlayerRating> ratings = new ArrayList<>();
+        fide.currentRatings().forEach(rating -> ratings.add(new PlayerRating(
+                rating.format(), rating.rating(), rating.bestRating(), "FIDE")));
+        chessCom.currentRatings().forEach(rating -> ratings.add(new PlayerRating(
+                rating.format(), rating.rating(), rating.bestRating(), "Chess.com")));
+
+        return new PlayerProfile(
+                "combined",
+                fide.providerId(),
+                fide.fullName(),
+                chessCom.username(),
+                chessCom.biography(),
+                null,
+                chessCom.country(),
+                chessCom.location(),
+                fide.federation(),
+                fide.fideId(),
+                fide.title() != null ? fide.title() : chessCom.title(),
+                null,
+                fide.rank(),
+                fide.rankFormat(),
+                List.copyOf(ratings),
+                List.of(),
+                chessCom.careerStatistics(),
+                chessCom.tournaments(),
+                List.of(),
+                fide.sourceUrl(),
+                Instant.now(),
+                chessCom.sourceUrl());
     }
 
     private PlayerProfile getFideProfile(String fideId) {
@@ -88,7 +140,7 @@ public class PlayerProfileService {
                     .filter(candidate -> fideId.equals(fideIdFromUrl(candidate.profileUrl())))
                     .findFirst()
                     .ifPresent(candidate -> ratings.add(new PlayerRating(
-                            formatLabel(ranking.format()), candidate.rating(), null)));
+                            formatLabel(ranking.format()), candidate.rating(), null, "FIDE")));
         }
         return new PlayerProfile(
                 "fide",
@@ -97,7 +149,8 @@ public class PlayerProfileService {
                 null,
                 null,
                 null,
-                player.federation(),
+                null,
+                null,
                 player.federation(),
                 fideId,
                 player.title(),
@@ -110,7 +163,8 @@ public class PlayerProfileService {
                 List.of(),
                 List.of(),
                 player.profileUrl(),
-                Instant.now());
+                Instant.now(),
+                null);
     }
 
     private PlayerProfile getLichessProfile(String username) {
@@ -128,12 +182,12 @@ public class PlayerProfileService {
                 JsonNode performance = root.path("perfs").path(format);
                 Integer rating = integer(performance, "rating");
                 if (rating != null && !performance.path("prov").asBoolean(false)) {
-                    ratings.add(new PlayerRating(formatLabel(format), rating, null));
+                    ratings.add(new PlayerRating(formatLabel(format), rating, null, "Lichess"));
                 }
             }
             Integer fideRating = integer(profile, "fideRating");
             if (fideRating != null) {
-                ratings.add(new PlayerRating("FIDE", fideRating, null));
+                ratings.add(new PlayerRating("FIDE", fideRating, null, "Lichess"));
             }
 
             JsonNode historyRoot = objectMapper.readTree(requireBody(restClient.get()
@@ -185,6 +239,7 @@ public class PlayerProfileService {
                     text(profile, "bio", null),
                     null,
                     text(profile, "country", null),
+                    text(profile, "location", null),
                     null,
                     null,
                     text(root, "title", null),
@@ -197,7 +252,8 @@ public class PlayerProfileService {
                     List.of(),
                     List.copyOf(games),
                     profileUrl,
-                    Instant.now());
+                    Instant.now(),
+                    null);
         } catch (HttpClientErrorException.NotFound exception) {
             throw new PlayerNotFoundException("Lichess player " + username + " was not found.");
         } catch (RestClientException | JacksonException exception) {
@@ -209,7 +265,7 @@ public class PlayerProfileService {
         }
     }
 
-    private PlayerProfile getChessComProfile(String username) {
+    private PlayerProfile getChessComProfile(String username, boolean includeRecentGames) {
         String encodedUsername = UriUtils.encodePathSegment(username, StandardCharsets.UTF_8);
         String baseUrl = CHESS_COM_BASE_URL + "/player/" + encodedUsername;
         try {
@@ -217,7 +273,7 @@ public class PlayerProfileService {
             JsonNode stats = readJson(baseUrl + "/stats");
             JsonNode tournaments = readJson(baseUrl + "/tournaments");
             List<PlayerTournament> tournamentList = parseTournaments(tournaments);
-            List<PlayerGame> games = fetchRecentGames(baseUrl, username);
+            List<PlayerGame> games = includeRecentGames ? fetchRecentGames(baseUrl, username) : List.of();
             List<PlayerRating> ratings = new ArrayList<>();
             Map<String, Long> statistics = new LinkedHashMap<>();
             for (String format : List.of("rapid", "blitz", "bullet", "daily")) {
@@ -226,7 +282,7 @@ public class PlayerProfileService {
                 Integer current = integer(last, "rating");
                 Integer best = integer(performance.path("best"), "rating");
                 if (current != null || best != null) {
-                    ratings.add(new PlayerRating(formatLabel(format), current, best));
+                    ratings.add(new PlayerRating(formatLabel(format), current, best, "Chess.com"));
                 }
                 addStatistic(statistics, formatLabel(format) + " wins", performance.path("record"), "win");
                 addStatistic(statistics, formatLabel(format) + " draws", performance.path("record"), "draw");
@@ -235,7 +291,7 @@ public class PlayerProfileService {
             }
             Integer fideRating = integer(stats, "fide");
             if (fideRating != null) {
-                ratings.add(new PlayerRating("FIDE", fideRating, null));
+                ratings.add(new PlayerRating("FIDE", fideRating, null, "Chess.com"));
             }
             Long followers = longValue(profile, "followers");
             if (followers != null) {
@@ -248,9 +304,10 @@ public class PlayerProfileService {
                     text(profile, "player_id", username),
                     text(profile, "name", username),
                     text(profile, "username", username),
-                    null,
+                    text(profile, "bio", null),
                     text(profile, "avatar", null),
                     country,
+                    text(profile, "location", null),
                     null,
                     null,
                     text(profile, "title", null),
@@ -263,7 +320,8 @@ public class PlayerProfileService {
                     List.copyOf(tournamentList),
                     List.copyOf(games),
                     profileUrl,
-                    Instant.now());
+                    Instant.now(),
+                    null);
         } catch (HttpClientErrorException.NotFound exception) {
             throw new PlayerNotFoundException("Chess.com player " + username + " was not found.");
         } catch (RestClientException | JacksonException exception) {

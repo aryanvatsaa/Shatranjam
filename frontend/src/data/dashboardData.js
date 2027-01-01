@@ -1,26 +1,4 @@
-const piece = (symbol, color) => ({ symbol, color })
-
 export const dashboardSnapshot = {
-  featuredMatch: {
-    event: 'CANDIDATES TOURNAMENT',
-    round: 'ROUND 08',
-    move: '34. Qh7+',
-    timeControl: '90 min + 30 sec',
-    players: [
-      { name: 'Arjun Erigaisi', initials: 'AE', rating: '2778', country: 'IND', score: '½' },
-      { name: 'Fabiano Caruana', initials: 'FC', rating: '2804', country: 'USA', score: '½' },
-    ],
-    position: [
-      [null, null, null, null, null, null, null, null],
-      [null, null, null, null, null, null, piece('♚', 'dark'), null],
-      [null, null, null, null, null, piece('♙', 'light'), null, piece('♟', 'dark')],
-      [null, null, null, null, null, null, piece('♙', 'light'), null],
-      [null, null, null, null, piece('♙', 'light'), null, null, null],
-      [null, null, null, null, null, piece('♘', 'light'), null, null],
-      [null, null, null, null, null, null, null, piece('♙', 'light')],
-      [null, null, null, null, null, null, null, piece('♔', 'light')],
-    ],
-  },
   lessons: [
     {
       type: 'OPENING IDEAS',

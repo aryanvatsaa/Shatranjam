@@ -4,11 +4,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 import com.shatranjam.backend.ranking.RankingService;
 import org.junit.jupiter.api.Test;
@@ -18,6 +20,53 @@ import org.springframework.web.client.RestClient;
 import tools.jackson.databind.ObjectMapper;
 
 class PlayerProfileServiceTest {
+    @Test
+    void verifiedPlayerLinksResolveBothWaysWithoutCaseSensitiveChessComNames() {
+        VerifiedPlayerLinks links = new VerifiedPlayerLinks(Map.of("42", "PlayerOne"));
+
+        assertEquals(java.util.Optional.of("PlayerOne"), links.chessComUsername("42"));
+        assertEquals(java.util.Optional.of("42"), links.fideId("playerone"));
+        assertTrue(links.fideId("unknown").isEmpty());
+        assertThrows(IllegalArgumentException.class,
+                () -> new VerifiedPlayerLinks(Map.of("42", "PlayerOne", "99", "playerone")));
+    }
+
+    @Test
+    void mergesVerifiedFideAndChessComProfilesFromEitherProviderRoute() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        expectCombinedProfile(server);
+        expectCombinedProfile(server);
+
+        PlayerProfileService service = service(builder, Map.of("42", "playerone"));
+        PlayerProfile fromFideRoute = service.getProfile("fide", "42");
+        PlayerProfile fromChessComRoute = service.getProfile("chesscom", "PLAYERONE");
+
+        for (PlayerProfile profile : List.of(fromFideRoute, fromChessComRoute)) {
+            assertEquals("combined", profile.source());
+            assertEquals("42", profile.fideId());
+            assertEquals("FIDE One", profile.fullName());
+            assertEquals("playerone", profile.username());
+            assertEquals("USA", profile.federation());
+            assertEquals("US", profile.country());
+            assertEquals("New York", profile.location());
+            assertEquals("https://ratings.fide.com/profile/42", profile.sourceUrl());
+            assertEquals("https://www.chess.com/member/playerone", profile.chessComSourceUrl());
+            assertTrue(profile.ratingHistory().isEmpty());
+            assertTrue(profile.historicalGames().isEmpty());
+            assertTrue(profile.careerStatistics().containsKey("Blitz wins"));
+            assertEquals("Example Open", profile.tournaments().getFirst().name());
+        }
+
+        assertTrue(fromFideRoute.currentRatings().stream()
+                .anyMatch(rating -> rating.format().equals("Classical")
+                        && rating.source().equals("FIDE")));
+        assertTrue(fromFideRoute.currentRatings().stream()
+                .anyMatch(rating -> rating.format().equals("Blitz")
+                        && rating.source().equals("Chess.com")));
+        server.verify();
+    }
+
     @Test
     void loadsLichessProfileRatingsHistoryGamesAndCareerCounts() {
         RestClient.Builder builder = RestClient.builder();
@@ -185,8 +234,43 @@ class PlayerProfileServiceTest {
     }
 
     private PlayerProfileService service(RestClient.Builder builder) {
+        return service(builder, Map.of());
+    }
+
+    private PlayerProfileService service(RestClient.Builder builder, Map<String, String> verifiedLinks) {
         RestClient restClient = builder.build();
         ObjectMapper objectMapper = new ObjectMapper();
-        return new PlayerProfileService(restClient, objectMapper, new RankingService(restClient, objectMapper));
+        return new PlayerProfileService(
+                restClient,
+                objectMapper,
+                new RankingService(restClient, objectMapper),
+                new VerifiedPlayerLinks(verifiedLinks));
+    }
+
+    private void expectCombinedProfile(MockRestServiceServer server) {
+        for (String list : List.of("open", "men_rapid", "men_blitz")) {
+            server.expect(requestTo("https://ratings.fide.com/a_top.php?list=" + list))
+                    .andRespond(withSuccess("""
+                            <table><tr><th>#</th><th>Name</th><th>Fed</th><th>Rating</th></tr>
+                            <tr><td>1</td><td><a href=/profile/42>FIDE One</a></td><td>USA</td><td>2700</td></tr></table>
+                            """, MediaType.TEXT_HTML));
+        }
+        server.expect(requestTo("https://api.chess.com/pub/player/playerone"))
+                .andRespond(withSuccess("""
+                        {"player_id":42,"username":"playerone","name":"Chess One","title":"GM",
+                         "country":"https://api.chess.com/pub/country/US","location":"New York",
+                         "url":"https://www.chess.com/member/playerone"}
+                        """, MediaType.APPLICATION_JSON));
+        server.expect(requestTo("https://api.chess.com/pub/player/playerone/stats"))
+                .andRespond(withSuccess("""
+                        {"chess_blitz":{"last":{"rating":2500},"best":{"rating":2600},
+                         "record":{"win":12,"loss":4,"draw":3}},"fide":2550}
+                        """, MediaType.APPLICATION_JSON));
+        server.expect(requestTo("https://api.chess.com/pub/player/playerone/tournaments"))
+                .andRespond(withSuccess("""
+                        {"finished":[{"@id":"https://www.chess.com/tournament/Example-Open",
+                         "url":"https://api.chess.com/pub/tournament/example-open",
+                         "placement":1,"status":"winner"}]}
+                        """, MediaType.APPLICATION_JSON));
     }
 }

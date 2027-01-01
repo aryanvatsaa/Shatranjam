@@ -12,6 +12,7 @@ public record PlayerProfile(
         String biography,
         String profilePhotoUrl,
         String country,
+        String location,
         String federation,
         String fideId,
         String title,
@@ -24,5 +25,6 @@ public record PlayerProfile(
         List<PlayerTournament> tournaments,
         List<PlayerGame> historicalGames,
         String sourceUrl,
-        Instant fetchedAt) {
+        Instant fetchedAt,
+        String chessComSourceUrl) {
 }

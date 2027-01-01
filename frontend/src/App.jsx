@@ -1,14 +1,13 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
   ArrowRight,
   ArrowUpRight,
-  Bell,
   BookOpen,
   CalendarDays,
   ChevronRight,
   CircleDot,
-  Clock3,
+  ExternalLink,
   Flame,
   Globe2,
   History,
@@ -23,9 +22,11 @@ import {
   X,
 } from 'lucide-react'
 import { dashboardSnapshot } from './data/dashboardData'
+import { playerProfilePath } from './data/playerRoutes'
+import { fetchRankings } from './api/rankings'
 import { useNewsFeed } from './hooks/useNewsFeed'
 import { useRankings } from './hooks/useRankings'
-import { useTournamentFeed } from './hooks/useTournaments'
+import { useTournamentDetails, useTournamentFeed } from './hooks/useTournaments'
 import NewsPage from './pages/NewsPage'
 import TournamentPage from './pages/TournamentPage'
 import './App.css'
@@ -35,6 +36,13 @@ const PlayerProfilePage = lazy(() => import('./pages/PlayerProfilePage'))
 const LearnPage = lazy(() => import('./pages/LearnPage'))
 const HistoryPage = lazy(() => import('./pages/HistoryPage'))
 const PuzzlesPage = lazy(() => import('./pages/PuzzlesPage'))
+
+const playerDirectorySources = [
+  { source: 'fide', format: 'classical', limit: 100 },
+  { source: 'lichess', format: 'blitz', limit: 100 },
+  { source: 'chesscom', format: 'rapid', limit: 50 },
+]
+const EMPTY_TOURNAMENTS = []
 
 const navigation = [
   {
@@ -98,13 +106,17 @@ function Sidebar({ activeItem, mobileOpen, onNavigate, onClose }) {
           onClick={onClose}
         />
       )}
-      <aside className={`sidebar ${mobileOpen ? 'sidebar-open' : ''}`}>
+      <aside
+        aria-label="Main navigation"
+        className={`sidebar ${mobileOpen ? 'sidebar-open' : ''}`}
+        id="app-sidebar"
+      >
         <div className="brand-lockup">
           <div className="brand-mark" aria-hidden="true">
             <span>♞</span>
           </div>
           <div>
-            <p className="brand-name">shatranjam</p>
+            <p className="brand-name">Shatranjam</p>
             <p className="brand-caption">THE CHESS JOURNAL</p>
           </div>
           <button
@@ -145,10 +157,187 @@ function Sidebar({ activeItem, mobileOpen, onNavigate, onClose }) {
             </div>
             <p>One game.<br />A thousand stories.</p>
           </div>
-          <p className="sidebar-footnote">Independent chess, everywhere.</p>
+          <p className="sidebar-footnote">Made by Aryan Vatsa.</p>
         </div>
       </aside>
     </>
+  )
+}
+
+function GlobalSearch({ navigate }) {
+  const [query, setQuery] = useState('')
+  const [isOpen, setIsOpen] = useState(false)
+  const [players, setPlayers] = useState([])
+  const [directoryStatus, setDirectoryStatus] = useState('idle')
+  const searchRef = useRef(null)
+  const searchInputRef = useRef(null)
+  const directoryRequestRef = useRef(null)
+  const normalizedQuery = query.trim().toLocaleLowerCase()
+
+  const matchingPlayers = useMemo(() => players
+    .filter((player) => player.name.toLocaleLowerCase().includes(normalizedQuery))
+    .slice(0, 6), [normalizedQuery, players])
+
+  useEffect(() => {
+    if (!isOpen) return undefined
+
+    function handleOutsidePointer(event) {
+      if (!searchRef.current?.contains(event.target)) setIsOpen(false)
+    }
+
+    document.addEventListener('pointerdown', handleOutsidePointer)
+    return () => document.removeEventListener('pointerdown', handleOutsidePointer)
+  }, [isOpen])
+
+  function loadPlayerDirectory() {
+    if (directoryRequestRef.current) return
+
+    setDirectoryStatus('loading')
+    directoryRequestRef.current = Promise.allSettled(
+      playerDirectorySources.map(({ source, format, limit }) =>
+        fetchRankings(source, format, limit)),
+    ).then((results) => {
+      const available = results.flatMap((result, index) => {
+        if (result.status !== 'fulfilled') return []
+        const { source } = playerDirectorySources[index]
+        return (result.value.players ?? []).flatMap((player) => {
+          const profilePath = playerProfilePath(source, player.profileUrl)
+          return profilePath
+            ? [{ name: player.name, source, profilePath }]
+            : []
+        })
+      })
+      const uniquePlayers = [...new Map(
+        available.map((player) => [player.profilePath, player]),
+      ).values()]
+      const failedSources = results.filter((result) => result.status === 'rejected').length
+
+      setPlayers(uniquePlayers)
+      setDirectoryStatus(
+        uniquePlayers.length === 0 && failedSources === results.length
+          ? 'error'
+          : failedSources > 0
+            ? 'partial'
+            : 'ready',
+      )
+    }).catch(() => {
+      setPlayers([])
+      setDirectoryStatus('error')
+    })
+  }
+
+  function retryPlayerDirectory() {
+    directoryRequestRef.current = null
+    loadPlayerDirectory()
+  }
+
+  function runSearch(destination) {
+    const value = query.trim()
+    if (!value) return
+    navigate(`${destination}?q=${encodeURIComponent(value)}`)
+    setQuery('')
+    setIsOpen(false)
+  }
+
+  function openSearch(event) {
+    if (isOpen || event.target.closest('button')) return
+    setIsOpen(true)
+    requestAnimationFrame(() => searchInputRef.current?.focus())
+  }
+
+  return (
+    <div
+      className={`search-wrap ${isOpen ? 'search-wrap-open' : ''}`}
+      onClick={openSearch}
+      ref={searchRef}
+    >
+      <Search size={16} />
+      <input
+        aria-controls="global-search-results"
+        aria-expanded={isOpen && normalizedQuery.length >= 2}
+        aria-label="Search players, news, and tournaments"
+        ref={searchInputRef}
+        onChange={(event) => {
+          const value = event.target.value
+          setQuery(value)
+          if (value.trim().length >= 2) loadPlayerDirectory()
+        }}
+        onFocus={() => setIsOpen(true)}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' && normalizedQuery) {
+            if (directoryStatus === 'loading') {
+              event.preventDefault()
+              return
+            }
+            if (matchingPlayers[0]) {
+              navigate(matchingPlayers[0].profilePath)
+              setQuery('')
+              setIsOpen(false)
+            } else {
+              runSearch('/news')
+            }
+          }
+          if (event.key === 'Escape') {
+            setQuery('')
+            setIsOpen(false)
+            event.currentTarget.blur()
+          }
+        }}
+        placeholder="Search anything..."
+        value={query}
+      />
+      {query && (
+        <button
+          aria-label="Clear search"
+          className="search-clear"
+          onClick={() => setQuery('')}
+          type="button"
+        ><X size={14} /></button>
+      )}
+      {isOpen && normalizedQuery.length >= 2 && (
+        <div className="search-results" id="global-search-results">
+          <p className="search-results-heading">PLAYERS</p>
+          {matchingPlayers.map((player) => (
+            <button
+              key={player.profilePath}
+              onClick={() => {
+                navigate(player.profilePath)
+                setQuery('')
+                setIsOpen(false)
+              }}
+              type="button"
+            >
+              <span>{player.name}</span>
+              <small>{player.source}</small>
+            </button>
+          ))}
+          {directoryStatus === 'loading' && <p role="status">Finding player profiles…</p>}
+          {directoryStatus === 'error' && (
+            <p role="status">
+              Player profiles are temporarily unavailable.{' '}
+              <button onClick={retryPlayerDirectory} type="button">Try again</button>
+            </p>
+          )}
+          {directoryStatus === 'partial' && (
+            <p role="status">
+              Some player sources could not be searched.{' '}
+              <button onClick={retryPlayerDirectory} type="button">Retry sources</button>
+            </p>
+          )}
+          {(directoryStatus === 'ready' || directoryStatus === 'partial')
+            && matchingPlayers.length === 0 && <p>No matching player profiles found.</p>}
+          <p className="search-results-heading">SEARCH CONTENT</p>
+          <button onClick={() => runSearch('/news')} type="button">
+            <span>News for “{query.trim()}”</span>
+            <small>News</small>
+          </button>
+          <button onClick={() => runSearch('/tournaments')} type="button">
+            <span>Games and events for “{query.trim()}”</span>
+            <small>Tournaments</small>
+          </button>
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -169,87 +358,126 @@ function SectionHeading({ eyebrow, title, action, onAction }) {
   )
 }
 
-function Chessboard() {
-  return (
-    <div className="board-frame" aria-label="Illustration of a chess position">
-      <div className="board-coordinates board-files" aria-hidden="true">
-        {'abcdefgh'.split('').map((file) => <span key={file}>{file}</span>)}
-      </div>
-      <div className="chessboard">
-        {dashboardSnapshot.featuredMatch.position.map((row, rowIndex) =>
-          row.map((piece, columnIndex) => {
-            const isLight = (rowIndex + columnIndex) % 2 === 0
-            return (
-              <div
-                className={`board-square ${isLight ? 'square-light' : 'square-dark'}`}
-                key={`${rowIndex}-${columnIndex}`}
-              >
-                {piece && (
-                  <span
-                    className={`chess-piece ${piece.color === 'light' ? 'piece-light' : 'piece-dark'}`}
-                    aria-hidden="true"
-                  >
-                    {piece.symbol}
-                  </span>
-                )}
-              </div>
-            )
-          }),
-        )}
-      </div>
-      <div className="board-coordinates board-ranks" aria-hidden="true">
-        {'87654321'.split('').map((rank) => <span key={rank}>{rank}</span>)}
-      </div>
-    </div>
-  )
+function selectFeaturedTournament(tournaments) {
+  const priorities = { current: 0, completed: 1, upcoming: 2, unknown: 3 }
+  return [...tournaments].sort((first, second) => {
+    const priorityDifference = (priorities[first.status] ?? 3) - (priorities[second.status] ?? 3)
+    if (priorityDifference !== 0) return priorityDifference
+    const firstDate = Date.parse(first.startsAt ?? '')
+    const secondDate = Date.parse(second.startsAt ?? '')
+    if (!Number.isFinite(firstDate) || !Number.isFinite(secondDate)) return 0
+    return first.status === 'completed' ? secondDate - firstDate : firstDate - secondDate
+  })[0] ?? null
 }
 
-function FeaturedMatch({ onExplore }) {
-  const { featuredMatch } = dashboardSnapshot
+function FeaturedMatch({ tournamentFeed }) {
+  const { data, loading, error, retry } = tournamentFeed
+  const tournaments = data?.tournaments ?? EMPTY_TOURNAMENTS
+  const tournament = useMemo(() => selectFeaturedTournament(tournaments), [tournaments])
+  const {
+    data: details,
+    loading: detailsLoading,
+    error: detailsError,
+    retry: retryDetails,
+  } = useTournamentDetails(tournament?.id)
+  const pairings = useMemo(() => (details?.rounds ?? [])
+    .slice()
+    .reverse()
+    .flatMap((round) => (round.pairings ?? []).map((pairing) => ({
+      ...pairing,
+      roundName: round.name,
+    }))), [details])
+  const match = pairings.find((pairing) =>
+    pairing.white && pairing.black && pairing.gameUrl && (!pairing.result || pairing.result === '*'))
+    ?? pairings.find((pairing) => pairing.white && pairing.black && pairing.gameUrl)
+    ?? pairings.find((pairing) => pairing.white && pairing.black)
 
   return (
     <section className="featured-card" aria-labelledby="featured-title">
       <div className="featured-copy">
         <div className="featured-topline">
-          <span className="featured-kicker"><CircleDot size={13} /> EDITOR&apos;S BOARD</span>
-          <span className="sample-tag">SAMPLE DATA</span>
+          <span className="featured-kicker">
+            <CircleDot size={13} />
+            {tournament?.status === 'current' ? 'LIVE BROADCAST' : 'FEATURED MATCH'}
+          </span>
         </div>
-        <p className="featured-event">{featuredMatch.event} <span>·</span> {featuredMatch.round}</p>
-        <h1 id="featured-title">The position that changed everything.</h1>
-        <p className="featured-description">
-          A critical moment from the Candidates. Find the idea, then follow the story behind the move.
+        <p className="featured-event">
+          {tournament?.name ?? (loading ? 'Loading the broadcast feed' : 'Chess broadcasts')}
+          {match?.roundName && <> <span>·</span> {match.roundName}</>}
         </p>
-        <div className="featured-players">
-          {featuredMatch.players.map((player, index) => (
-            <div className="featured-player" key={player.name}>
-              <span className={`player-monogram ${index === 1 ? 'monogram-coral' : ''}`}>
-                {player.initials}
-              </span>
-              <span>
-                <strong>{player.name}</strong>
-                <small>{player.rating} <span>·</span> {player.country}</small>
-              </span>
-              <b className="player-score">{player.score}</b>
-            </div>
-          ))}
-        </div>
-        <button className="featured-cta" type="button" onClick={onExplore}>
-          Explore the game
-          <ArrowUpRight size={16} />
-        </button>
+        <h1 id="featured-title">
+          {match
+            ? `${match.white} vs ${match.black}`
+            : tournament?.name ?? 'Follow the game'}
+        </h1>
+        <p className="featured-description">
+          {match
+            ? `A published pairing from ${tournament.name}. Open the game or explore the full event.`
+            : tournament
+              ? 'Explore the event, published rounds, pairings, and available broadcasts.'
+              : 'Browse current broadcasts and upcoming chess events.'}
+        </p>
+        {match && (
+          <div className="featured-players">
+            {[match.white, match.black].map((player, index) => (
+              <div className="featured-player" key={player}>
+                <span className={`player-monogram ${index === 1 ? 'monogram-coral' : ''}`}>
+                  {player.split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()}
+                </span>
+                <span><strong>{player}</strong><small>{index === 0 ? 'White' : 'Black'}</small></span>
+                {index === 0 && <b className="player-score">{match.result || '—'}</b>}
+              </div>
+            ))}
+          </div>
+        )}
+        {match?.gameUrl ? (
+          <a className="featured-cta" href={match.gameUrl} rel="noopener noreferrer" target="_blank">
+            Open live game <ExternalLink size={15} />
+          </a>
+        ) : tournament ? (
+          <Link className="featured-cta" to={`/tournaments/${encodeURIComponent(tournament.id)}`}>
+            View event details <ArrowUpRight size={16} />
+          </Link>
+        ) : (
+          <Link className="featured-cta" to="/tournaments">
+            Browse tournaments <ArrowUpRight size={16} />
+          </Link>
+        )}
       </div>
       <div className="featured-visual">
-        <div className="board-caption">
-          <span><span className="caption-dot" /> POSITION OF THE DAY</span>
-          <span>{featuredMatch.move}</span>
-        </div>
-        <Chessboard />
-        <div className="board-footer">
-          <span><Clock3 size={13} /> {featuredMatch.timeControl}</span>
-          <span>White to move</span>
+        <div className="featured-detail-panel">
+          <div className="featured-detail-heading">
+            <span><span className="caption-dot" /> MATCH DETAILS</span>
+            {tournament?.status && <strong>{tournament.status.replace('_', ' ')}</strong>}
+          </div>
+          {loading && <p className="featured-detail-message" role="status">Loading tournament broadcasts…</p>}
+          {error && (
+            <p className="featured-detail-message" role="alert">
+              The tournament feed is unavailable. <button onClick={retry} type="button">Try again</button>
+            </p>
+          )}
+          {!loading && !error && !tournament && (
+            <p className="featured-detail-message">No tournament broadcasts are available right now.</p>
+          )}
+          {tournament && (
+            <dl className="featured-detail-list">
+              <div><dt>Event</dt><dd>{tournament.name}</dd></div>
+              <div><dt>Status</dt><dd>{tournament.status.replace('_', ' ')}</dd></div>
+              <div>
+                <dt>Match</dt>
+                <dd>{match ? `${match.white} — ${match.black}${match.result && match.result !== '*' ? ` · ${match.result}` : ''}` : 'No published pairing yet'}</dd>
+              </div>
+              <div><dt>Source</dt><dd>{tournament.sourceName || 'Public broadcast'}</dd></div>
+            </dl>
+          )}
+          {detailsLoading && <p className="featured-detail-message" role="status">Loading published pairings…</p>}
+          {detailsError && (
+            <p className="featured-detail-message" role="alert">
+              Pairings could not be loaded. <button onClick={retryDetails} type="button">Try again</button>
+            </p>
+          )}
         </div>
       </div>
-      <div className="featured-decoration" aria-hidden="true">♞</div>
     </section>
   )
 }
@@ -322,9 +550,9 @@ function NewsSection({ onArticleClick }) {
   )
 }
 
-function EventsSection({ onEventClick, onCalendarClick }) {
-  const { data, loading, error, retry } = useTournamentFeed()
-  const events = data?.tournaments?.slice(0, 3) ?? []
+function EventsSection({ tournamentFeed, onEventClick, onCalendarClick }) {
+  const { data, loading, error, retry } = tournamentFeed
+  const events = data?.tournaments?.slice(0, 3) ?? EMPTY_TOURNAMENTS
 
   return (
     <section id="events" className="content-section anchor-section">
@@ -485,16 +713,69 @@ function HistorySection({ onHistoryClick }) {
   )
 }
 
+function DashboardPage({ navigate }) {
+  const tournamentFeed = useTournamentFeed()
+
+  return (
+    <>
+      <div className="welcome-row">
+        <div>
+          <p className="welcome-eyebrow"><span /> YOUR FRONT-ROW SEAT TO CHESS</p>
+          <h1>Good games. <em>Great stories.</em></h1>
+          <p className="welcome-subtitle">
+            The people, ideas, and moments shaping the game — all in one place.
+          </p>
+        </div>
+        <div className="edition-stamp">
+          <span>CURATED FOR</span>
+          <strong>THE CURIOUS</strong>
+          <span>AND THE OBSESSED</span>
+        </div>
+      </div>
+
+      <FeaturedMatch tournamentFeed={tournamentFeed} />
+
+      <div className="briefing-strip">
+        <div><span className="strip-icon strip-icon-live"><Radio size={15} /></span><span><strong>On the board</strong><small>Broadcasts & events</small></span></div>
+        <div><span className="strip-icon strip-icon-news"><Newspaper size={15} /></span><span><strong>In the headlines</strong><small>Stories from the chess world</small></span></div>
+        <div><span className="strip-icon strip-icon-learn"><BookOpen size={15} /></span><span><strong>In your corner</strong><small>Ideas to grow your game</small></span></div>
+      </div>
+
+      <NewsSection onArticleClick={() => navigate('/news')} />
+      <EventsSection
+        tournamentFeed={tournamentFeed}
+        onEventClick={(id) => navigate(`/tournaments/${encodeURIComponent(id)}`)}
+        onCalendarClick={() => navigate('/tournaments')}
+      />
+
+      <div className="lower-grid">
+        <RankingsSection onViewRankings={() => navigate('/rankings')} />
+        <LearnSection onLessonClick={(title) => navigate(
+          title === 'Learning library'
+            ? '/learn'
+            : /italian/i.test(title)
+              ? '/learn/openings/italian-game'
+              : '/learn/tactics',
+        )} />
+      </div>
+
+      <HistorySection onHistoryClick={() => navigate('/history')} />
+
+      <footer className="page-footer">
+        <span><span className="footer-knight">♞</span> SHATRANJAM</span>
+        <span>Chess, beyond the board.</span>
+        <span><CalendarDays size={13} /> A living game. A daily read.</span>
+      </footer>
+    </>
+  )
+}
+
 function App() {
   const location = useLocation()
   const navigate = useNavigate()
-  const [activeItem, setActiveItem] = useState('Home')
-  const [mobileOpen, setMobileOpen] = useState(false)
-  const [searchQuery, setSearchQuery] = useState('')
-  const [searchOpen, setSearchOpen] = useState(false)
-  const [notice, setNotice] = useState('')
-  const searchInputRef = useRef(null)
+  const [openSidebarKey, setOpenSidebarKey] = useState(null)
   const targetSectionId = location.state?.targetSectionId
+  const mobileOpen = openSidebarKey === location.key
   const tournamentRoute = location.pathname.match(/^\/tournaments(?:\/([^/]+))?$/)
   const tournamentId = tournamentRoute?.[1]
   const legacyPlayersRoute = location.pathname === '/players'
@@ -506,6 +787,21 @@ function App() {
   const historyRoute = location.pathname === '/history'
   const playerSource = playerProfileRoute ? decodeURIComponent(playerProfileRoute[1]) : null
   const playerId = playerProfileRoute ? decodeURIComponent(playerProfileRoute[2]) : null
+  const activeItem = location.pathname === '/'
+    ? navigation.find((item) => item.id === targetSectionId)?.label ?? 'Home'
+    : location.pathname === '/news'
+      ? 'News'
+      : tournamentRoute
+        ? 'Tournaments'
+        : rankingRoute || playerProfileRoute
+          ? 'Rankings'
+          : puzzlesRoute
+            ? 'Puzzles'
+            : learnRoute
+              ? 'Learn'
+              : historyRoute
+                ? 'History'
+                : 'Home'
 
   useEffect(() => {
     if (legacyPlayersRoute) {
@@ -519,11 +815,25 @@ function App() {
     }
   }, [location.key, location.pathname, targetSectionId])
 
+  useEffect(() => {
+    if (!mobileOpen) return undefined
+
+    const previousBodyOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+
+    function closeSidebarOnEscape(event) {
+      if (event.key === 'Escape') setOpenSidebarKey(null)
+    }
+
+    document.addEventListener('keydown', closeSidebarOnEscape)
+    return () => {
+      document.body.style.overflow = previousBodyOverflow
+      document.removeEventListener('keydown', closeSidebarOnEscape)
+    }
+  }, [mobileOpen])
+
   function navigateTo(label, id) {
-    setActiveItem(label)
-    setMobileOpen(false)
-    setSearchQuery('')
-    setSearchOpen(false)
+    setOpenSidebarKey(null)
     if (label === 'News') {
       navigate('/news')
       return
@@ -551,44 +861,28 @@ function App() {
     navigate('/', { state: { targetSectionId: id } })
   }
 
-  function showContent(label) {
-    setSearchQuery('')
-    setSearchOpen(false)
-    setNotice(`${label} is a preview. Connect a content feed to open the full experience.`)
-  }
-
   return (
     <div id="top" className="app-shell">
       <Sidebar
-        activeItem={location.pathname === '/news'
-          ? 'News'
-          : puzzlesRoute
-            ? 'Puzzles'
-          : tournamentRoute
-            ? 'Tournaments'
-            : rankingRoute || playerProfileRoute
-              ? 'Rankings'
-              : learnRoute
-                ? 'Learn'
-                : historyRoute
-                  ? 'History'
-              : activeItem}
+        activeItem={activeItem}
         mobileOpen={mobileOpen}
         onNavigate={navigateTo}
-        onClose={() => setMobileOpen(false)}
+        onClose={() => setOpenSidebarKey(null)}
       />
       <main className="main-content">
         <header className="topbar">
           <button
             className="icon-button mobile-menu-button"
+            aria-controls="app-sidebar"
+            aria-expanded={mobileOpen}
             type="button"
             aria-label="Open navigation"
-            onClick={() => setMobileOpen(true)}
+            onClick={() => setOpenSidebarKey(location.key)}
           >
             <Menu size={20} />
           </button>
           <div className="topbar-breadcrumb">
-            <span>THE DAILY</span><ChevronRight size={14} />
+            <span>SHATRANJAM</span><ChevronRight size={14} />
             <strong>
               {location.pathname === '/news'
                 ? 'NEWS DESK'
@@ -606,58 +900,15 @@ function App() {
             </strong>
           </div>
           <div className="topbar-actions">
-            <div
-              className={`search-wrap ${searchOpen ? 'search-wrap-open' : ''}`}
-              onClick={() => {
-                if (!searchOpen) {
-                  setSearchOpen(true)
-                  requestAnimationFrame(() => searchInputRef.current?.focus())
-                }
-              }}
-            >
-              <Search size={16} />
-              <input
-                ref={searchInputRef}
-                aria-label="Search news, players, and tournaments"
-                placeholder="Search anything..."
-                value={searchQuery}
-                onFocus={() => setSearchOpen(true)}
-                onChange={(event) => setSearchQuery(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' && searchQuery.trim()) {
-                    const target = tournamentRoute ? '/tournaments' : '/news'
-                    navigate(`${target}?q=${encodeURIComponent(searchQuery.trim())}`)
-                    setSearchQuery('')
-                    setSearchOpen(false)
-                  }
-                  if (event.key === 'Escape') {
-                    setSearchQuery('')
-                    setSearchOpen(false)
-                    event.currentTarget.blur()
-                  }
-                }}
-              />
-              {searchQuery && (
-                <button
-                  className="search-clear"
-                  type="button"
-                  aria-label="Clear search"
-                  onClick={() => setSearchQuery('')}
-                ><X size={14} /></button>
-              )}
-            </div>
-            <button className="icon-button notification-button" type="button" aria-label="Notifications">
-              <Bell size={17} />
-              <span />
-            </button>
+            <GlobalSearch navigate={navigate} />
             <span className="topbar-divider" />
             <span className="edition-label">
-              {puzzlesRoute ? 'DAILY CHALLENGE' : learnRoute ? 'LEARNING LIBRARY' : historyRoute ? 'HISTORICAL ARCHIVE' : location.pathname === '/news' || tournamentRoute || rankingRoute || playerProfileRoute ? 'LIVE FEEDS' : 'SAMPLE EDITION'}
+              {puzzlesRoute ? 'DAILY CHALLENGE' : learnRoute ? 'LEARNING LIBRARY' : historyRoute ? 'HISTORICAL ARCHIVE' : location.pathname === '/news' || tournamentRoute || rankingRoute || playerProfileRoute ? 'LIVE FEEDS' : 'CURATED BRIEFING'}
             </span>
           </div>
         </header>
 
-        <div className="page-content" onClick={() => searchOpen && setSearchOpen(false)}>
+        <div className="page-content">
           {puzzlesRoute ? (
             <Suspense fallback={<div className="ranking-source" role="status">Loading puzzle collection…</div>}>
               <PuzzlesPage puzzleId={puzzleId} />
@@ -681,66 +932,10 @@ function App() {
           ) : tournamentRoute ? (
             <TournamentPage key={`${location.pathname}${location.search}`} tournamentId={tournamentId} />
           ) : (
-            <>
-          <div className="welcome-row">
-            <div>
-              <p className="welcome-eyebrow"><span /> YOUR FRONT-ROW SEAT TO CHESS</p>
-              <h1>Good games. <em>Great stories.</em></h1>
-              <p className="welcome-subtitle">
-                The people, ideas, and moments shaping the game — all in one place.
-              </p>
-            </div>
-            <div className="edition-stamp">
-              <span>CURATED FOR</span>
-              <strong>THE CURIOUS</strong>
-              <span>AND THE OBSESSED</span>
-            </div>
-          </div>
-
-          <FeaturedMatch onExplore={() => showContent('Game analysis')} />
-
-          <div className="briefing-strip">
-            <div><span className="strip-icon strip-icon-live"><Radio size={15} /></span><span><strong>On the board</strong><small>Broadcasts & events</small></span></div>
-            <div><span className="strip-icon strip-icon-news"><Newspaper size={15} /></span><span><strong>In the headlines</strong><small>Stories from the chess world</small></span></div>
-            <div><span className="strip-icon strip-icon-learn"><BookOpen size={15} /></span><span><strong>In your corner</strong><small>Ideas to grow your game</small></span></div>
-          </div>
-
-          <NewsSection onArticleClick={() => navigate('/news')} />
-          <EventsSection
-            onEventClick={(id) => navigate(`/tournaments/${encodeURIComponent(id)}`)}
-            onCalendarClick={() => navigate('/tournaments')}
-          />
-
-          <div className="lower-grid">
-            <RankingsSection onViewRankings={() => navigate('/rankings')} />
-            <LearnSection onLessonClick={(title) => navigate(
-              title === 'Learning library'
-                ? '/learn'
-                : /italian/i.test(title)
-                  ? '/learn/openings/italian-game'
-                  : '/learn/tactics',
-            )} />
-          </div>
-
-          <HistorySection onHistoryClick={() => navigate('/history')} />
-
-          <footer className="page-footer">
-            <span><span className="footer-knight">♞</span> SHATRANJAM</span>
-            <span>Chess, beyond the board.</span>
-            <span><CalendarDays size={13} /> A living game. A daily read.</span>
-          </footer>
-            </>
+            <DashboardPage navigate={navigate} />
           )}
         </div>
       </main>
-      {notice && (
-        <div className="preview-notice" role="status" aria-live="polite">
-          <span>{notice}</span>
-          <button type="button" aria-label="Dismiss message" onClick={() => setNotice('')}>
-            <X size={15} />
-          </button>
-        </div>
-      )}
     </div>
   )
 }

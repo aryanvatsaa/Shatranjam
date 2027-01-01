@@ -25,7 +25,9 @@ player pairings, provisional points from published game results, and PGN archive
 links where available. Historical references include FIDE Candidates and World
 Championship events, Tata Steel Chess, and the Tech Mahindra Global Chess League.
 This is not a complete global tournament calendar; provider availability is reported
-alongside the returned events. Other homepage sections still use illustrative data in
+alongside the returned events. The homepage featured match uses a published pairing
+from the current or most recent tournament broadcast when available and links to the
+game or event. Homepage lesson cards and the history teaser remain curated data in
 `frontend/src/data/dashboardData.js`.
 
 The dedicated `/history` page presents a curated World Championship timeline,
@@ -49,15 +51,22 @@ cannot reconstruct historical overall rank positions. Provider history and FIDE'
 expected-rank estimate are labeled separately from historical ranking snapshots.
 
 The Rankings page is the single leaderboard and player-discovery view; ranking names
-link to provider-specific profiles at `/players/{source}/{providerId}`. The Players
-navigation item currently returns to Rankings, leaving that slot available for a
-future feature. Profiles use public FIDE, Lichess, and Chess.com sources: Chess.com
-provides profile details, ratings, tournament records, and recent games; Lichess
-provides public profile data, rating history, and recent games; FIDE profiles show
-current top-100 rankings for classical, rapid, and blitz. Provider IDs remain separate
-unless a verified identifier is available, and unavailable fields are shown as
-missing rather than inferred. Profile source links and retrieval times are included.
-The backend fetches this data on demand and does not persist it.
+link to provider-specific profiles at `/players/{source}/{providerId}`. Global search
+prioritizes internal player profile matches from the FIDE, Lichess, and Chess.com
+leaderboards, then offers News and tournament search. The sidebar includes Puzzles,
+History, and Learn as separate sections. Profiles use public FIDE, Lichess, and
+Chess.com sources: Chess.com provides profile details, ratings, tournament records,
+and recent games; Lichess provides public profile data, rating history, and recent
+games; FIDE profiles show current top-100 rankings for classical, rapid, and blitz.
+FIDE and Chess.com profiles are combined only for verified account pairs listed in
+`backend/src/main/java/com/shatranjam/backend/player/VerifiedPlayerLinks.java`.
+Combined pages use FIDE identity, rank, title, and ratings alongside available
+Chess.com profile details, ratings, career statistics, and tournament participation.
+Ratings are labeled by source; rating history and recent games are omitted from
+combined pages. Lichess profiles remain provider-specific without tournament
+participation. The verified-link registry currently has no entries; add confirmed
+account pairs before those accounts resolve as combined profiles. The backend fetches
+this data on demand and does not persist it.
 
 ## Development
 

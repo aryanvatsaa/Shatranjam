@@ -16,6 +16,7 @@ import './PlayerPages.css'
 const chartColors = ['#d8fa76', '#81c9c1', '#e3a58c']
 
 function providerLabel(source) {
+  if (source === 'combined') return 'FIDE + Chess.com'
   return source === 'fide' ? 'FIDE' : source === 'lichess' ? 'Lichess' : 'Chess.com'
 }
 
@@ -132,7 +133,33 @@ export default function PlayerProfilePage({ source, playerId }) {
   }
 
   const name = profile.fullName || profile.username || profile.providerId
+  const isCombined = profile.source === 'combined'
+  const isFideProfile = isCombined || profile.source === 'fide'
   const sourceName = providerLabel(profile.source)
+  const detailFields = (isFideProfile
+    ? [
+        ['Federation', profile.federation],
+        ['FIDE ID', profile.fideId],
+        ['Country', profile.country],
+        ['Location', profile.location],
+        ['Chess.com username', profile.username],
+      ]
+    : [
+        ['Country', displayValue(profile.country)],
+        ['Federation', displayValue(profile.federation)],
+        ['FIDE ID', displayValue(profile.fideId)],
+        ['Chess title', displayValue(profile.title)],
+        ['Born', displayValue(profile.birthYear)],
+      ])
+    .filter(([, value]) => value)
+    .map(([label, value]) => ({ label, value }))
+  const showOverview = !isFideProfile || Boolean(profile.biography) || detailFields.length > 0
+  const showRatings = !isFideProfile || profile.currentRatings.length > 0
+  const showCareerStatistics = !isFideProfile
+    || (isCombined && Object.keys(profile.careerStatistics).length > 0)
+  const showAchievements = !isFideProfile
+  const showTournaments = profile.source !== 'lichess' && profile.source !== 'fide'
+    && (!isCombined || profile.tournaments.length > 0)
 
   return (
     <article className="player-page player-profile" aria-labelledby="player-name">
@@ -151,28 +178,39 @@ export default function PlayerProfilePage({ source, playerId }) {
             {profile.federation && <span>Federation: {profile.federation}</span>}
             {profile.fideId && <span>FIDE ID: {profile.fideId}</span>}
           </div>
-          <a className="player-provider-link" href={profile.sourceUrl} target="_blank" rel="noopener noreferrer">
-            View source profile <ExternalLink size={13} />
-          </a>
+          <div className="player-provider-links">
+            {profile.sourceUrl && (
+              <a className="player-provider-link" href={profile.sourceUrl} target="_blank" rel="noopener noreferrer">
+                {isCombined ? 'FIDE profile' : 'View source profile'} <ExternalLink size={13} />
+              </a>
+            )}
+            {profile.chessComSourceUrl && (
+              <a className="player-provider-link" href={profile.chessComSourceUrl} target="_blank" rel="noopener noreferrer">
+                Chess.com profile <ExternalLink size={13} />
+              </a>
+            )}
+          </div>
         </div>
       </header>
 
       <div className="player-profile-grid">
-        <section className="player-profile-card player-profile-overview" aria-labelledby="player-overview-title">
+        {showOverview && <section className="player-profile-card player-profile-overview" aria-labelledby="player-overview-title">
           <div className="player-section-heading">
             <div><p>THE PLAYER</p><h2 id="player-overview-title">Biography & details</h2></div>
           </div>
-          <p className="player-biography">{displayValue(profile.biography)}</p>
-          <dl className="player-facts">
-            <div><dt>Country</dt><dd>{displayValue(profile.country)}</dd></div>
-            <div><dt>Federation</dt><dd>{displayValue(profile.federation)}</dd></div>
-            <div><dt>FIDE ID</dt><dd>{displayValue(profile.fideId)}</dd></div>
-            <div><dt>Chess title</dt><dd>{displayValue(profile.title)}</dd></div>
-            <div><dt>Born</dt><dd>{displayValue(profile.birthYear)}</dd></div>
-          </dl>
-        </section>
+          {profile.biography
+            ? <p className="player-biography">{profile.biography}</p>
+            : !isFideProfile && <p className="player-biography">{displayValue(profile.biography)}</p>}
+          {detailFields.length > 0 && (
+            <dl className="player-facts">
+              {detailFields.map(({ label, value }) => (
+                <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
+              ))}
+            </dl>
+          )}
+        </section>}
 
-        <section className="player-profile-card" aria-labelledby="player-ratings-title">
+        {showRatings && <section className="player-profile-card" aria-labelledby="player-ratings-title">
           <div className="player-section-heading">
             <div><p>RIGHT NOW</p><h2 id="player-ratings-title">Current ratings</h2></div>
             {profile.rank && <span className="player-rank-badge">{profile.rankFormat} rank #{profile.rank}</span>}
@@ -180,24 +218,25 @@ export default function PlayerProfilePage({ source, playerId }) {
           {profile.currentRatings.length ? (
             <div className="player-rating-grid">
               {profile.currentRatings.map((rating) => (
-                <div className="player-rating-card" key={rating.format}>
+                <div className="player-rating-card" key={`${rating.format}:${rating.source ?? sourceName}`}>
                   <span>{rating.format}</span>
+                  <small>{rating.source || sourceName}</small>
                   <strong>{displayValue(rating.rating)}</strong>
                   {rating.bestRating && <small>Best {rating.bestRating}</small>}
                 </div>
               ))}
             </div>
           ) : <p className="player-empty-note">Current ratings are not listed by this provider.</p>}
-        </section>
+        </section>}
 
-        <section className="player-profile-card player-profile-wide" aria-labelledby="player-history-title">
+        {!isFideProfile && <section className="player-profile-card player-profile-wide" aria-labelledby="player-history-title">
           <div className="player-section-heading">
             <div><p>OVER TIME</p><h2 id="player-history-title">Rating history</h2></div>
           </div>
           <RatingHistory series={profile.ratingHistory} />
-        </section>
+        </section>}
 
-        <section className="player-profile-card" aria-labelledby="player-stats-title">
+        {showCareerStatistics && <section className="player-profile-card" aria-labelledby="player-stats-title">
           <div className="player-section-heading">
             <div><p>THE NUMBERS</p><h2 id="player-stats-title">Career statistics</h2></div>
           </div>
@@ -208,18 +247,18 @@ export default function PlayerProfilePage({ source, playerId }) {
               ))}
             </dl>
           ) : <p className="player-empty-note">Career statistics are not provided for this profile.</p>}
-        </section>
+        </section>}
 
-        <section className="player-profile-card" aria-labelledby="player-achievements-title">
+        {showAchievements && <section className="player-profile-card" aria-labelledby="player-achievements-title">
           <div className="player-section-heading">
             <div><p>HONORS</p><h2 id="player-achievements-title">Titles & achievements</h2></div>
           </div>
           {profile.title
-            ? <div className="player-honor"><ShieldCheck size={18} /><span>{profile.title} title listed by {sourceName}</span></div>
+            ? <div className="player-honor"><ShieldCheck size={18} /><span>{profile.title} title listed by {isCombined ? 'FIDE' : sourceName}</span></div>
             : <p className="player-empty-note">No title or achievement details are published by this provider.</p>}
-        </section>
+        </section>}
 
-        <section className="player-profile-card player-profile-wide" aria-labelledby="player-tournaments-title">
+        {showTournaments && <section className="player-profile-card player-profile-wide" aria-labelledby="player-tournaments-title">
           <div className="player-section-heading">
             <div><p>ON THE CIRCUIT</p><h2 id="player-tournaments-title">Tournament participation</h2></div>
           </div>
@@ -236,9 +275,9 @@ export default function PlayerProfilePage({ source, playerId }) {
               ))}
             </ul>
           ) : <p className="player-empty-note">Tournament history is not available from this provider.</p>}
-        </section>
+        </section>}
 
-        <section className="player-profile-card player-profile-wide" aria-labelledby="player-games-title">
+        {!isFideProfile && <section className="player-profile-card player-profile-wide" aria-labelledby="player-games-title">
           <div className="player-section-heading">
             <div><p>AT THE BOARD</p><h2 id="player-games-title">Recent games</h2></div>
           </div>
@@ -258,13 +297,13 @@ export default function PlayerProfilePage({ source, playerId }) {
               ))}
             </ul>
           ) : <p className="player-empty-note">Recent public games are not available from this provider.</p>}
-        </section>
+        </section>}
       </div>
 
       <footer className="player-profile-footer">
         <span>Source: {sourceName}</span>
         <span>Fetched {formatDate(profile.fetchedAt)}</span>
-        <span>Missing fields are not supplied by the selected provider.</span>
+        {!isCombined && <span>Missing fields are not supplied by the selected provider.</span>}
       </footer>
     </article>
   )
