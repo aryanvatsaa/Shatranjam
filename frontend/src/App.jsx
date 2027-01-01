@@ -113,7 +113,7 @@ function Sidebar({ activeItem, mobileOpen, onNavigate, onClose }) {
       >
         <div className="brand-lockup">
           <div className="brand-mark" aria-hidden="true">
-            <span>♞</span>
+            <img src="/shatranjam-logo.png" alt="" />
           </div>
           <div>
             <p className="brand-name">Shatranjam</p>
