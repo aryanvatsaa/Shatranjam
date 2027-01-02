@@ -87,3 +87,41 @@ npm run build
 ```
 
 Start the Spring Boot backend from `backend` with `.\mvnw.cmd spring-boot:run`.
+
+## Deployment
+
+The frontend is a static Vite app and the backend is a Java 25 Spring Boot API. The
+app has no database. Deploy the backend first to get its URL, then use that
+URL for the frontend; once Vercel assigns the frontend's hostname, restrict
+backend CORS to that exact origin.
+
+### Render backend
+
+1. Create a Render **Web Service** from this GitHub repository and choose **Docker**.
+2. Set the **Root Directory** to `backend` and the Dockerfile path to `./Dockerfile`.
+   The Dockerfile builds and runs the app on Java 25.
+3. Set the health check path to `/api/health`.
+4. Deploy and confirm `https://<render-service>.onrender.com/api/health` responds.
+   Render supplies `PORT`; the app uses it automatically.
+
+### Vercel frontend
+
+1. Import the same GitHub repository as a Vercel project and set the **Root
+   Directory** to `frontend`.
+2. Use the Vite defaults: build command `npm run build`, output directory `dist`,
+   and install command `npm install`.
+3. Set `VITE_API_BASE_URL` to the Render service origin only, for example
+   `https://your-service.onrender.com` (no `/api` suffix).
+4. Deploy. The Vercel rewrite in `frontend/vercel.json` serves the React app for
+   client-side routes, and `VITE_API_BASE_URL` points its API calls to Render.
+5. After Vercel assigns the site hostname, add `CORS_ALLOWED_ORIGINS` to the
+   Render service with the exact Vercel origin, for example
+   `https://your-site.vercel.app`, then redeploy the backend. To allow multiple
+   origins, separate them with commas; do not include paths or a trailing slash.
+   Add a custom domain or preview origins only if you intend to use them.
+6. Check the deployed `/`, `/news`, `/rankings`, and `/tournaments` routes and
+   confirm API responses load.
+
+For local development, leave `VITE_API_BASE_URL` unset: Vite continues to proxy
+`/api` requests to `http://localhost:8080`. `frontend/.env.example` shows the
+production variable's format.

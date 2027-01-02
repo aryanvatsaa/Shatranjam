@@ -209,9 +209,29 @@ input:focus-visible {
 }
 
 .sidebar-footnote {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   margin: 15px 4px 0;
   color: #5e6262;
   font-size: 9px;
+  text-decoration: none;
+  transition: color 160ms ease;
+}
+
+.sidebar-footnote svg {
+  flex-shrink: 0;
+}
+
+.sidebar-footnote:hover {
+  color: #aeb6a1;
+}
+
+.sidebar-footnote:focus-visible {
+  border-radius: 3px;
+  color: #d0dfaa;
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
 
 .main-content {

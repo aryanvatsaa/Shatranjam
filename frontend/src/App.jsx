@@ -157,7 +157,16 @@ function Sidebar({ activeItem, mobileOpen, onNavigate, onClose }) {
             </div>
             <p>One game.<br />A thousand stories.</p>
           </div>
-          <p className="sidebar-footnote">Made by Aryan Vatsa.</p>
+          <a
+            className="sidebar-footnote"
+            href="https://www.linkedin.com/in/aryanvatsaa/"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Visit Aryan Vatsa's LinkedIn profile"
+          >
+            <span>Made by Aryan Vatsa</span>
+            <ExternalLink size={11} aria-hidden="true" />
+          </a>
         </div>
       </aside>
     </>
